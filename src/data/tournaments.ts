@@ -50,6 +50,7 @@ export interface TournamentInfo {
 }
 
 export const pastTournaments: TournamentInfo[] = [
+  { key: 'EPL S19', name: 'EPL World Series SEA · Season 19', dates: '20 Oct – 6 Nov 2026', place: '1st', tone: 'champ', info: 'Champions · beat Royal Bear 3–0 in the grand final · $5,000' },
   { key: 'DreamLeague Season 30 Qualifiers', name: 'DreamLeague S30 · SEA closed qualifier', dates: '15–16 Oct 2026', place: 'Out', tone: 'loss', info: 'Double elimination · Bo3 · 1 slot to DreamLeague S30' },
   { key: 'EPL S18', name: 'EPL World Series SEA · Season 18', dates: 'Sep – Oct 2026', place: '3rd', tone: 'gold', info: 'Ended 8 Oct 2026 · Online' },
   { key: 'EPL S17', name: 'EPL World Series SEA · Season 17', dates: 'Aug – Sep 2026', place: '2nd', tone: 'gold', info: 'Ended 16 Sep 2026 · Online' },
@@ -110,7 +111,7 @@ export const calendar: { mon: string; day: string; title: string; sub: string; n
   { mon: 'Mar', day: '2', title: 'PGL Wallachia S10', sub: '2–14 Mar 2027' },
 ]
 
-export const podiums = { count: 4, detail: '1st · 2nd · 2nd · 3rd' }
+export const podiums = { count: 5, detail: '1st · 1st · 2nd · 2nd · 3rd' }
 export const bestFinish = { title: 'Champion', detail: 'Lunar Horse Trophy 8 · Aug 2026' }
 export const runningSeries = { w: 5, l: 1 }
 

@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createEvent, deleteEvent, fetchEvents, updateEvent, type EventPatch, type NewEvent } from './api'
 import { buildOfficialSeries, officialEvents, type OfficialSeries } from './official'
-import { reportEvents } from './scrimReport'
 import type { Game } from './tournaments'
 import type { CalendarEvent, EventType } from './types'
 
@@ -26,7 +25,7 @@ interface EventsState {
   update: (id: string, patch: EventPatch) => Promise<CalendarEvent>
   openAdd: (date?: string, type?: EventType) => void
   addDialog: { open: boolean; date?: string; type?: EventType }
-  /** Record or edit a scrim result */
+  /** Record or edit a match result (admin) */
   openResult: (e: CalendarEvent) => void
   resultFor: CalendarEvent | null
   closeResult: () => void
@@ -35,10 +34,7 @@ interface EventsState {
   openMatch: (seriesKey: string) => void
   matchKey: string | null
   closeMatch: () => void
-  /** Scrim report popup (games from the team's report sheet). */
-  reportKey: string | null
-  closeReport: () => void
-  /** Open details for any schedule event (official events open the match popup, report scrims the report popup). */
+  /** Open details for any schedule event (official events open the match popup). */
   openEvent: (e: CalendarEvent) => void
   eventDetail: CalendarEvent | null
   closeEvent: () => void
@@ -57,7 +53,6 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   const [resultFor, setResultFor] = useState<CalendarEvent | null>(null)
   const [matchKey, setMatchKey] = useState<string | null>(null)
   const [eventDetail, setEventDetail] = useState<CalendarEvent | null>(null)
-  const [reportKey, setReportKey] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -72,12 +67,11 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const series = useMemo(() => buildOfficialSeries(games), [games])
-  const events = useMemo(() => {
-    // Skip report scrims the team already logged in the app (same day, same opponent).
-    const logged = new Set(teamEvents.filter((e) => e.type === 'scrim').map((e) => `${e.date}|${(e.opponent ?? '').toLowerCase()}`))
-    const report = reportEvents().filter((e) => !logged.has(`${e.date}|${e.opponent!.toLowerCase()}`))
-    return sortEvents([...teamEvents, ...officialEvents(series), ...report])
-  }, [teamEvents, series])
+  // Only official matches and team events are public; older scrim/practice entries stay hidden.
+  const events = useMemo(
+    () => sortEvents([...teamEvents.filter((e) => e.type === 'tournament' || e.type === 'other'), ...officialEvents(series)]),
+    [teamEvents, series],
+  )
 
   const add = useCallback(async (e: NewEvent) => {
     const { event } = await createEvent(e)
@@ -106,15 +100,13 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   const closeMatch = useCallback(() => setMatchKey(null), [])
   const openEvent = useCallback((e: CalendarEvent) => {
     if (e.seriesKey) setMatchKey(e.seriesKey)
-    else if (e.reportKey) setReportKey(e.reportKey)
     else setEventDetail(e)
   }, [])
   const closeEvent = useCallback(() => setEventDetail(null), [])
-  const closeReport = useCallback(() => setReportKey(null), [])
 
   const value = useMemo(
-    () => ({ events, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent, reportKey, closeReport }),
-    [events, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent, reportKey, closeReport],
+    () => ({ events, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent }),
+    [events, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent],
   )
   return <EventsContext.Provider value={value}>{children}</EventsContext.Provider>
 }

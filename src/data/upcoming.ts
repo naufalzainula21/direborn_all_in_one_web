@@ -4,7 +4,7 @@
 // esports.ru (TI 2027 rumour), GosuGamers / E-Rankings (EPL). Estimates are marked as such.
 
 export type Confidence = 'confirmed' | 'estimate' | 'rumour' | 'tba'
-export type DirebornStatus = 'qualified' | 'open' | 'watch' | 'invite' | 'out' | 'unknown'
+export type DirebornStatus = 'champion' | 'qualified' | 'open' | 'watch' | 'invite' | 'out' | 'unknown'
 
 export interface UpcomingEvent {
   id: string
@@ -30,16 +30,16 @@ export const CONFIDENCE_LABEL: Record<Confidence, string> = {
   confirmed: 'Confirmed', estimate: 'Estimate', rumour: 'Rumour', tba: 'TBA',
 }
 export const DIREBORN_LABEL: Record<DirebornStatus, string> = {
-  qualified: 'Qualified', open: 'Open to enter', watch: 'Watch for qualifiers', invite: 'Invite only', out: 'Eliminated', unknown: 'Route unknown',
+  champion: 'Champions', qualified: 'Qualified', open: 'Open to enter', watch: 'Watch for qualifiers', invite: 'Invite only', out: 'Eliminated', unknown: 'Route unknown',
 }
 
 export const upcomingEvents: UpcomingEvent[] = [
   {
-    id: 'epl-s19-po', name: 'EPL World Series SEA · Season 19 playoffs', organizer: 'EPL', start: '2026-11-03', dates: 'Early Nov 2026 · ends 5 Nov',
-    month: 'Nov 2026', location: 'Online (SEA)', prize: '$10,000', tier: 'Tier 3', confidence: 'confirmed', direborn: 'qualified',
-    route: 'Top 6 from the group stage. Direborn finished the group 2nd or better (5–1 with one match left).',
-    notes: 'Double elimination, Bo3. Top 4 start in the upper bracket.',
-    source: { label: 'GosuGamers', url: 'https://www.gosugamers.net/dota2/tournaments/63207-epl-world-series-southeast-asia-season-19' },
+    id: 'epl-s19-po', name: 'EPL World Series SEA · Season 19 playoffs', organizer: 'EPL', start: '2026-11-03', dates: '3–6 Nov 2026',
+    month: 'Nov 2026', location: 'Online (SEA)', prize: '$10,000', tier: 'Tier 3', confidence: 'confirmed', direborn: 'champion',
+    route: 'Direborn won the title: 2–0 Yangon Galacticos, 2–1 Royal Bear, then 3–0 Royal Bear in the grand final on 6 Nov.',
+    notes: 'First place earned $5,000. Royal Bear 2nd, Yangon Galacticos 3rd, ZENITH 4th.',
+    source: { label: 'dota2.ru', url: 'https://dota2.ru/news/69683-direborn-esports-stala-cempionom-epl-world-series-southeast-asia-season-19/' },
   },
   {
     id: 'dl-d2-5', name: 'DreamLeague Division 2 · Season 5', organizer: 'ESL', start: '2026-11-06', dates: '6–19 Nov 2026',

@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEvents } from '../../data/events'
-import { useRole } from '../../lib/role'
+import { useAuth } from '../../lib/auth'
 import { countdown, parseDay } from '../../lib/format'
-import { TYPE_LABEL } from '../schedule/meta'
+import type { EventType } from '../../data/types'
 import { dotabuffMatch } from '../../data/tournaments'
-import { hasResult, isPast, outcomeOf, OUTCOME_LABEL, OUTCOME_TONE } from '../../lib/scrims'
+import { hasResult, isPast, outcomeOf, OUTCOME_LABEL, OUTCOME_TONE } from '../../lib/results'
 
-/** Details for a team-added event (scrim, practice, other, tournament). */
+const TYPE_LABEL: Record<EventType, string> = { tournament: 'Match', scrim: 'Scrim', practice: 'Practice', other: 'Team event' }
+
+/** Details for an event the admin added. Visitors read; the admin can add a result or delete. */
 export function EventDialog() {
-  const { eventDetail: e, closeEvent, remove, source, openAdd, openResult, update } = useEvents()
-  const { role } = useRole()
-  const canEdit = source === 'db' && role !== 'player'
+  const { eventDetail: e, closeEvent, remove, source, openAdd, openResult } = useEvents()
+  const { admin } = useAuth()
+  const canEdit = source === 'db' && admin
   const ref = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -37,17 +39,10 @@ export function EventDialog() {
     ...(start ? [['Starts', countdown(start, new Date()).replace('Live now', 'Started')] as [string, string]] : []),
     ...(e.opponent ? [['Opponent', e.opponent] as [string, string]] : []),
     ['Details', e.detail || '—'],
-    ...(e.status ? [['Status', e.status === 'confirmed' ? 'Confirmed' : e.status === 'pending' ? 'Pending' : 'Played'] as [string, string]] : []),
   ] : []
-  const isScrim = e?.type === 'scrim'
+  const isMatch = e?.type === 'tournament'
   const outcome = e ? outcomeOf(e) : null
-  const canResult = !!e && isScrim && canEdit && (hasResult(e) || isPast(e, new Date()))
-  const confirm = async () => {
-    if (!e) return
-    setBusy(true); setError('')
-    try { await update(e.id, { status: 'confirmed' }) } catch (err) { setError(err instanceof Error ? err.message : 'Could not update.') }
-    finally { setBusy(false) }
-  }
+  const canResult = !!e && isMatch && canEdit && (hasResult(e) || isPast(e, new Date()))
 
   return (
     <dialog ref={ref} className="sheet" aria-labelledby="ev-title" onClose={closeEvent} onCancel={closeEvent}>
@@ -88,9 +83,6 @@ export function EventDialog() {
           <footer className="sheet__foot">
             {canEdit && (
               <button type="button" className="ghost-btn ghost-btn--danger" disabled={busy} onClick={onDelete}>{busy ? 'Deleting…' : 'Delete'}</button>
-            )}
-            {isScrim && e.status === 'pending' && canEdit && !hasResult(e) && (
-              <button type="button" className="ghost-btn" disabled={busy} onClick={confirm}>Mark confirmed</button>
             )}
             {canResult ? (
               <button type="button" className="btn btn--primary" onClick={() => { const x = e; closeEvent(); openResult(x) }}>

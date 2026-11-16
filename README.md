@@ -1,8 +1,8 @@
-# Direborn Esport Division — All-in-one web app
+# Direborn Esport Division — Team hub
 
-Team app for Direborn's Dota 2 division: schedule, scrim results, tournament results and upcoming tournaments. It works on desktop and phone, and can be saved to the iPhone home screen from Safari so it opens like a native app.
+Public site for Direborn's Dota 2 division. Visitors (anyone with the link) see three sections: **Results**, **Schedule** and **Dota 2 Pro Circuit**. One admin signs in with an ID and password to add matches and enter results. It works on desktop and phone, and can be saved to the iPhone home screen from Safari.
 
-**Stack:** React 19 + TypeScript + Vite for the app, a Cloudflare Worker for the API, and Cloudflare D1 (SQLite) for the shared schedule.
+**Stack:** React 19 + TypeScript + Vite for the app, a Cloudflare Worker for the API, and Cloudflare D1 (SQLite) for admin-added matches.
 
 ## Run locally
 
@@ -30,9 +30,14 @@ The Worker is set up in the Cloudflare dashboard (Workers & Pages → connected 
 
 Every push to `main` redeploys automatically.
 
-### Team code (recommended)
+### Admin login
 
-By default anyone with the link can add or delete events. To require a code: Cloudflare dashboard → the Worker → **Settings → Variables and Secrets → Add** → type **Secret**, name `TEAM_KEY`, value of your choice. The app asks for the code the first time someone saves an event and remembers it on that device.
+Set two secrets in the Cloudflare dashboard → the Worker → **Settings → Variables and Secrets**:
+
+- `ADMIN_ID` (optional, defaults to `admin`)
+- `ADMIN_PASSWORD`
+
+If `ADMIN_PASSWORD` isn't set, the older `TEAM_KEY` secret is used as the password. Signing in at `/login` gives the browser a signed token that lasts 30 days. Without a valid token the API is read-only. For local testing put the two values in `.dev.vars`.
 
 ## API
 
@@ -43,19 +48,10 @@ By default anyone with the link can add or delete events. To require a code: Clo
 | PATCH | `/api/events/:id` | Any of `{ status, scoreUs, scoreThem, matchIds, notes }`; `null` clears. Used for scrim results |
 | DELETE | `/api/events/:id` | |
 
-POST, PATCH and DELETE need `X-Team-Key` when `TEAM_KEY` is set.
+| POST | `/api/login` | `{ id, password }` → `{ token, expires }` |
+| GET | `/api/session` | `{ admin: true/false }` for the sent token |
 
-## Views by role
-
-The first screen asks who is using the app; switch any time from the top-right menu. The choice is saved on the device.
-
-| Role | Home page | Menu |
-|---|---|---|
-| Player | Up next, today, next 7 days, latest results. No editing | Home, Schedule |
-| Coach & management | Full dashboard | Home, Schedule, Scrims, Tournaments |
-| Creative team | Content queue (posters, match-day, result posts, activities), tournament + activity calendar | Home, Schedule, Tournaments |
-
-Roles change what each screen shows, not who can save: saving still needs the team code.
+POST, PATCH and DELETE on events need `Authorization: Bearer <token>`.
 
 ## Add to the iPhone home screen
 
@@ -65,31 +61,24 @@ Open the site in Safari → Share → **Add to Home Screen**. The app uses the D
 
 ```
 src/
-  styles/tokens.css        Brand palette, fonts, radii (from the logo)
-  styles/app.css           All layout and component styles
-  data/types.ts            Data shapes (events, results, tournaments)
-  data/api.ts              API client (events)
-  data/events.tsx          Events context: loads from the API, add/remove, dialog state
-  data/sample.ts           Placeholder data (fallback when the API is unreachable)
-  components/events/       Add event dialog
-  lib/format.ts            Date, time and countdown helpers (WIB)
-  lib/schedule.ts          Next match / next tournament from events
-  components/layout/       Header, sidebar, phone tab bar
-  components/home/         Next match, month calendar, results, upcoming
-  components/schedule/     Today card, day/week/month browser, side lists
-  pages/Home.tsx           Home page (/)
-  pages/Schedule.tsx       Schedule page (/schedule)
-  pages/Scrims.tsx         Scrims page (/scrims): schedule, needs a result, results, record by opponent
-  pages/Tournaments.tsx    Tournaments page (/tournaments): running event, past results, popup with highlights and scoreboards
-  data/tournaments.ts      Tournament list, EPL S19 standings, upcoming, helpers
-  data/official.ts         Official matches as series + schedule events (shown on every page)
-  components/tournaments/  Tournament popup, match popup and scoreboard
-  components/home/RecentMatches.tsx  Recent matches, newest first, 5 per page (swipe or arrows)
-worker/
-  index.ts                 API Worker (D1) + static assets
-public/
-  data/direborn-games.json Official games from OpenDota (team 10150434): scoreboards, items, drafts
-  logo.png, favicon.png, icons/, manifest.webmanifest
+  pages/Home.tsx           Visitor home: three cards (Results, Schedule, Pro Circuit)
+  pages/Results.tsx        Results grouped by tournament (/results)
+  pages/Schedule.tsx       Upcoming matches (/schedule)
+  pages/Circuit.tsx        Direborn's path + season calendar (/circuit)
+  pages/Login.tsx          Admin login (/login)
+  lib/auth.tsx             Admin session (visitor vs admin)
+  lib/board.ts             Shared results / upcoming logic
+  lib/circuit.ts           Circuit helpers
+  data/events.tsx          Events context: API + official matches, dialog state
+  data/official.ts         Official matches as series (EPL S19 entered by hand)
+  data/tournaments.ts      Tournament list and placements
+  data/upcoming.ts         2026–27 circuit events
+  components/events/       Add, details and result dialogs (admin controls hidden for visitors)
+  components/tournaments/  Match popup and scoreboard
+  components/layout/       Site header
+  styles/                  tokens.css (palette), app.css
+worker/index.ts            API Worker (D1), admin login, static assets
+public/data/direborn-games.json  Official games from OpenDota (team 10150434)
 ```
 
 ## Palette
@@ -106,8 +95,5 @@ public/
 
 ## Next steps
 
-- Edit existing events
-- Scrim report: re-run `python3 scripts/import_scrim_report.py <report.xlsx>` after updating the sheet
-- Nightly sync: new official games from OpenDota, SEA qualifiers from Liquipedia API
-- Roster page
-- Team stats page
+- Admin: edit an existing match, edit circuit events from the app
+- Nightly sync: new official games from OpenDota

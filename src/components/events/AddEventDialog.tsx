@@ -1,14 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { ApiError, saveTeamKey, type NewEvent } from '../../data/api'
+import { ApiError, type NewEvent } from '../../data/api'
 import { useEvents } from '../../data/events'
 import type { BookingStatus, EventType } from '../../data/types'
 import { todayISO } from '../../lib/format'
 
 const TYPES: { id: EventType; label: string; hint: string }[] = [
-  { id: 'tournament', label: 'Tournament', hint: 'Official match' },
-  { id: 'scrim', label: 'Scrim', hint: 'Practice match vs a team' },
-  { id: 'practice', label: 'Practice', hint: 'Team training' },
-  { id: 'other', label: 'Other', hint: 'Custom session' },
+  { id: 'tournament', label: 'Match', hint: 'Official tournament match' },
+  { id: 'other', label: 'Team event', hint: 'Anything else visitors should see' },
 ]
 
 const FORMATS = ['Bo1', 'Bo2', 'Bo3', 'Bo5']
@@ -33,7 +31,7 @@ interface FormState {
 }
 
 const initial = (date: string): FormState => ({
-  type: 'scrim',
+  type: 'tournament',
   date,
   time: '19:00',
   tbd: false,
@@ -93,8 +91,6 @@ export function AddEventDialog() {
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
   const [serverError, setServerError] = useState('')
-  const [needKey, setNeedKey] = useState(false)
-  const [teamKey, setTeamKey] = useState('')
 
   useEffect(() => {
     const el = ref.current
@@ -119,17 +115,14 @@ export function AddEventDialog() {
     const errs = validate(form)
     setErrors(errs)
     if (Object.values(errs).some(Boolean)) return
-    if (needKey && teamKey.trim()) saveTeamKey(teamKey.trim())
     setSaving(true)
     setServerError('')
     try {
       await add(toEvent(form))
-      setNeedKey(false)
       closeAdd()
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setNeedKey(true)
-        setServerError(needKey ? 'That team code is wrong. Try again.' : 'Enter the team code to save events.')
+        setServerError('Your admin session has ended. Sign in again to save.')
       } else {
         setServerError(err instanceof Error ? err.message : 'Could not save. Try again.')
       }
@@ -147,7 +140,7 @@ export function AddEventDialog() {
     <dialog ref={ref} className="sheet" aria-labelledby={id('title')} onClose={closeAdd} onCancel={closeAdd}>
       <form className="sheet__form" onSubmit={submit} noValidate>
         <header className="sheet__head">
-          <h2 id={id('title')} className="sheet__title">Add event</h2>
+          <h2 id={id('title')} className="sheet__title">Add to schedule</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={closeAdd}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -301,14 +294,6 @@ export function AddEventDialog() {
             <textarea id={id('notes')} rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)}
               placeholder="Lobby name, server, who's standing in" maxLength={500} />
           </div>
-
-          {needKey && (
-            <div className="field">
-              <label className="field__label" htmlFor={id('key')}>Team code</label>
-              <input id={id('key')} type="password" autoComplete="off" value={teamKey} onChange={(e) => setTeamKey(e.target.value)} placeholder="Ask your manager" />
-              <span className="field__help">Saved on this device after the first time.</span>
-            </div>
-          )}
 
           {serverError && <p className="field__error" role="alert">{serverError}</p>}
         </div>

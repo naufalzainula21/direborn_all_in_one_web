@@ -3,8 +3,11 @@
  * - /api/*  → JSON API backed by Cloudflare D1 (binding: DB)
  * - else    → the React app (static assets, binding: ASSETS)
  *
- * Optional secret TEAM_KEY: when set, creating or deleting events
- * requires the header `X-Team-Key: <TEAM_KEY>`.
+ * Two kinds of people use the app: visitors (anyone with the link, read-only)
+ * and the admin, who signs in with an ID and password.
+ * Secrets: ADMIN_ID (default "admin") and ADMIN_PASSWORD. If ADMIN_PASSWORD
+ * isn't set, the older TEAM_KEY secret is used as the password.
+ * POST /api/login returns a signed token; changes need `Authorization: Bearer <token>`.
  */
 
 // Minimal Cloudflare types so this file needs no extra packages.
@@ -24,6 +27,8 @@ interface Env {
   DB?: D1Database
   ASSETS: Fetcher
   TEAM_KEY?: string
+  ADMIN_ID?: string
+  ADMIN_PASSWORD?: string
 }
 
 const TYPES = ['tournament', 'scrim', 'practice', 'other'] as const
@@ -172,16 +177,59 @@ function parseEvent(body: unknown): Omit<EventRow, 'id'> | string {
   return { date, time, type, title, detail, opponent: opponent || null, status, notes: notes || null }
 }
 
-function authorized(request: Request, env: Env): boolean {
-  if (!env.TEAM_KEY) return true
-  return request.headers.get('X-Team-Key') === env.TEAM_KEY
+const TOKEN_DAYS = 30
+const adminPassword = (env: Env) => env.ADMIN_PASSWORD || env.TEAM_KEY || ''
+const adminId = (env: Env) => (env.ADMIN_ID || 'admin').trim().toLowerCase()
+
+async function sign(secret: string, message: string): Promise<string> {
+  const enc = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message))
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Compare without leaking where the strings differ. */
+function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+async function makeToken(env: Env): Promise<{ token: string; expires: number }> {
+  const expires = Date.now() + TOKEN_DAYS * 86_400_000
+  return { token: `${expires}.${await sign(adminPassword(env), `direborn-admin|${adminId(env)}|${expires}`)}`, expires }
+}
+
+/** True when the request carries a valid, unexpired admin token. */
+async function authorized(request: Request, env: Env): Promise<boolean> {
+  const secret = adminPassword(env)
+  if (!secret) return false
+  const m = /^Bearer (\d{10,16})\.([0-9a-f]{64})$/.exec(request.headers.get('Authorization') ?? '')
+  if (!m || Number(m[1]) < Date.now()) return false
+  return sameText(m[2], await sign(secret, `direborn-admin|${adminId(env)}|${m[1]}`))
+}
+
+async function handleLogin(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'POST') return error(405, 'Method not allowed.')
+  if (!adminPassword(env)) return error(503, 'Admin login isn’t set up yet. Add the ADMIN_PASSWORD secret in Cloudflare.')
+  let body: Record<string, unknown>
+  try { body = (await request.json()) as Record<string, unknown> } catch { return error(400, 'Body must be JSON.') }
+  const id = typeof body.id === 'string' ? body.id.trim().toLowerCase() : ''
+  const password = typeof body.password === 'string' ? body.password : ''
+  const ok = sameText(id, adminId(env)) && sameText(password, adminPassword(env))
+  if (!ok) return error(401, 'Wrong ID or password.')
+  return json(await makeToken(env))
 }
 
 async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
+  const parts = url.pathname.replace(/\/+$/, '').split('/').filter(Boolean) // ['api', 'events', id?]
+  if (parts[1] === 'login' && parts.length === 2) return handleLogin(request, env)
+  if (parts[1] === 'session' && parts.length === 2) return json({ admin: await authorized(request, env) })
+
   if (!env.DB) return error(503, 'Database not connected.')
   await ensureSchema(env.DB)
 
-  const parts = url.pathname.replace(/\/+$/, '').split('/').filter(Boolean) // ['api', 'events', id?]
   if (parts[1] !== 'events' || parts.length > 3) return error(404, 'Not found.')
   const id = parts[2]
 
@@ -197,7 +245,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 
   if (request.method === 'POST' && !id) {
-    if (!authorized(request, env)) return error(401, 'Team code required.')
+    if (!(await authorized(request, env))) return error(401, 'Sign in as admin to make changes.')
     let body: unknown
     try { body = await request.json() } catch { return error(400, 'Body must be JSON.') }
     const parsed = parseEvent(body)
@@ -210,7 +258,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 
   if (request.method === 'PATCH' && id) {
-    if (!authorized(request, env)) return error(401, 'Team code required.')
+    if (!(await authorized(request, env))) return error(401, 'Sign in as admin to make changes.')
     let body: unknown
     try { body = await request.json() } catch { return error(400, 'Body must be JSON.') }
     const patch = parsePatch(body)
@@ -224,7 +272,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 
   if (request.method === 'DELETE' && id) {
-    if (!authorized(request, env)) return error(401, 'Team code required.')
+    if (!(await authorized(request, env))) return error(401, 'Sign in as admin to make changes.')
     const { meta } = await env.DB.prepare('DELETE FROM events WHERE id = ?').bind(id).run()
     if (!meta.changes) return error(404, 'Event not found.')
     return json({ ok: true })

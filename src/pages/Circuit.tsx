@@ -1,21 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { TournamentTabs } from '../components/tournaments/TournamentTabs'
+import { BackHome } from '../components/BackHome'
+import { direbornPath, STATUS_TONE } from '../lib/circuit'
 import { useEvents } from '../data/events'
 import { CONFIDENCE_LABEL, DIREBORN_LABEL, upcomingEvents, type DirebornStatus, type UpcomingEvent } from '../data/upcoming'
-import { parseDay } from '../lib/format'
+import { parseDay, todayISO } from '../lib/format'
 
-type Filter = 'all' | 'path' | 'tier1' | 'out'
+type Filter = 'ahead' | 'path' | 'tier1' | 'all'
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All' },
+  { id: 'ahead', label: 'Upcoming' },
   { id: 'path', label: 'Direborn can enter' },
   { id: 'tier1', label: 'Tier 1' },
-  { id: 'out', label: 'Done / invite only' },
+  { id: 'all', label: 'Whole season' },
 ]
 const PATH: DirebornStatus[] = ['qualified', 'open', 'watch']
 
-const STATUS_TONE: Record<DirebornStatus, string> = {
-  qualified: 'win', open: 'win', watch: 'est', invite: 'neutral', out: 'loss', unknown: 'neutral',
-}
 const CONF_TONE = { confirmed: 'neutral', estimate: 'est', rumour: 'review', tba: 'neutral' } as const
 
 function DateBox({ e }: { e: UpcomingEvent }) {
@@ -82,7 +80,7 @@ function EventDialog({ e, onClose }: { e: UpcomingEvent | null; onClose: () => v
           </div>
           <footer className="sheet__foot">
             {e.start && (
-              <button type="button" className="ghost-btn" onClick={() => { const d = e.start!; onClose(); openAdd(d) }}>Add to schedule</button>
+              <button type="button" className="ghost-btn staff-only" onClick={() => { const d = e.start!; onClose(); openAdd(d, 'tournament') }}>Add to schedule</button>
             )}
             <button type="button" className="btn btn--primary" onClick={onClose}>Done</button>
           </footer>
@@ -92,16 +90,18 @@ function EventDialog({ e, onClose }: { e: UpcomingEvent | null; onClose: () => v
   )
 }
 
-export function TournamentsUpcoming() {
-  const [filter, setFilter] = useState<Filter>('all')
+export function Circuit({ now }: { now: Date }) {
+  const today = todayISO(now)
+  const [filter, setFilter] = useState<Filter>('ahead')
   const [open, setOpen] = useState<UpcomingEvent | null>(null)
 
   const list = useMemo(() => upcomingEvents.filter((e) => {
+    if (filter === 'all') return true
+    if (e.start && e.start < today) return false
     if (filter === 'path') return PATH.includes(e.direborn)
     if (filter === 'tier1') return e.tier === 'Tier 1'
-    if (filter === 'out') return e.direborn === 'out' || e.direborn === 'invite'
     return true
-  }), [filter])
+  }), [filter, today])
 
   const groups = useMemo(() => {
     const map = new Map<string, UpcomingEvent[]>()
@@ -109,28 +109,36 @@ export function TournamentsUpcoming() {
     return [...map.entries()]
   }, [list])
 
-  const qualified = upcomingEvents.filter((e) => e.direborn === 'qualified')
-  const toWatch = upcomingEvents.filter((e) => e.direborn === 'watch' || e.direborn === 'open').filter((e) => e.name.includes('qualifier'))
+  const path = direbornPath(today).slice(0, 4)
 
   return (
     <>
-      <div className="page-head">
-        <span className="muted">Every Dota 2 event from Nov 2026 to Dec 2027, and Direborn’s way in</span>
-        <h1 className="page-title">Tournaments</h1>
+      <div className="page-top">
+        <BackHome />
+        <h1 className="page-h1">Dota 2 Pro Circuit</h1>
+        <p className="muted">The 2026–27 season: where Direborn stands, then every tournament on the calendar.</p>
       </div>
-      <TournamentTabs />
 
-      <section aria-label="Summary" className="tiles">
-        <div className="tile"><span className="tile__label">Events listed</span><span className="tile__value">{upcomingEvents.length}</span><span className="tile__detail">Nov 2026 – Dec 2027</span></div>
-        <div className="tile"><span className="tile__label">Qualified for</span><span className="tile__value tile__value--sm">{qualified[0] ? 'EPL S19 playoffs' : '—'}</span><span className="tile__detail">{qualified[0]?.dates}</span></div>
-        <div className="tile tile--gold"><span className="tile__label">Next qualifier to watch</span><span className="tile__value tile__value--sm">{toWatch[0]?.name.split(' · ')[0].replace('Season ', 'S')}</span><span className="tile__detail">{toWatch[0]?.dates}</span></div>
-        <div className="tile"><span className="tile__label">SEA qualifier routes</span><span className="tile__value">{toWatch.length}</span><span className="tile__detail">Estimated, not yet announced</span></div>
+      <section className="section" aria-labelledby="path-title">
+        <h2 id="path-title" className="section__title">Direborn’s path</h2>
+        {path.length === 0 ? <p className="muted">Nothing on the path right now.</p> : (
+          <div className="path">
+            {path.map((e, i) => (
+              <button key={e.id} type="button" className={`path__card${i === 0 ? ' is-first' : ''}`} onClick={() => setOpen(e)}>
+                <span className={`badge badge--${STATUS_TONE[e.direborn]}`}>{DIREBORN_LABEL[e.direborn]}</span>
+                <span className="path__name">{e.name.replace('World Series SEA · ', '')}</span>
+                <span className="small">{e.dates}{e.prize !== 'TBA' ? ` · ${e.prize}` : ''}</span>
+                <span className="small path__route">{e.route}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="card" aria-labelledby="up-list-title">
         <div className="card__head">
-          <h2 id="up-list-title" className="card__title">Upcoming tournaments</h2>
-          <div className="segmented" role="group" aria-label="Filter">
+          <h2 id="up-list-title" className="card__title">Season calendar</h2>
+          <div className="segmented segmented--wrap" role="group" aria-label="Filter">
             {FILTERS.map((f) => (
               <button key={f.id} type="button" aria-pressed={filter === f.id}
                 className={`segmented__btn${filter === f.id ? ' is-active' : ''}`} onClick={() => setFilter(f.id)}>{f.label}</button>
@@ -166,7 +174,7 @@ export function TournamentsUpcoming() {
           {groups.length === 0 && <p className="muted">Nothing matches this filter.</p>}
         </div>
         <p className="muted small">
-          Compiled 31 Oct 2026 from organiser announcements and esports news. Items marked Estimate or Rumour aren’t announced yet. Tap an event for details and its source.
+          Compiled 31 Oct 2026 (EPL S19 updated 16 Nov) from organiser announcements and esports news. Items marked Estimate or Rumour aren’t announced yet. Tap an event for details and its source.
         </p>
       </section>
 

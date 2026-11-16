@@ -1,61 +1,46 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AddEventDialog } from './components/events/AddEventDialog'
-import { MatchDialog } from './components/tournaments/MatchDialog'
 import { EventDialog } from './components/events/EventDialog'
-import { ScrimResultDialog } from './components/events/ScrimResultDialog'
-import { ScrimReportDialog } from './components/events/ScrimReportDialog'
-import { Scrims } from './pages/Scrims'
+import { ResultDialog } from './components/events/ResultDialog'
 import { AppShell } from './components/layout/AppShell'
+import { MatchDialog } from './components/tournaments/MatchDialog'
 import { EventsProvider } from './data/events'
+import { AuthProvider } from './lib/auth'
+import { Circuit } from './pages/Circuit'
 import { Home } from './pages/Home'
-import { PlayerHome } from './pages/PlayerHome'
-import { CreativeHome } from './pages/CreativeHome'
-import { RolePicker } from './pages/RolePicker'
-import { RoleProvider, useRole } from './lib/role'
+import { Login } from './pages/Login'
+import { Results } from './pages/Results'
 import { Schedule } from './pages/Schedule'
-import { Tournaments } from './pages/Tournaments'
-import { TournamentsUpcoming } from './pages/TournamentsUpcoming'
-
-function Routed({ now }: { now: Date }) {
-  const { role } = useRole()
-  if (!role) return <RolePicker />
-  const home = role === 'player' ? <PlayerHome now={now} /> : role === 'creative' ? <CreativeHome now={now} /> : <Home now={now} />
-  return (
-    <AppShell>
-      <Routes>
-        <Route path="/" element={home} />
-        <Route path="/schedule" element={<Schedule now={now} />} />
-        <Route path="/scrims" element={<Scrims now={now} />} />
-        <Route path="/tournaments" element={<Tournaments now={now} />} />
-        <Route path="/tournaments/upcoming" element={<TournamentsUpcoming />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AppShell>
-  )
-}
 
 export default function App() {
   const [now, setNow] = useState(() => new Date())
 
-  // Keep countdowns, "now" and "today" fresh.
+  // Keep countdowns and "today" fresh.
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30_000)
     return () => window.clearInterval(id)
   }, [])
 
+  const page = (el: React.ReactNode) => <AppShell>{el}</AppShell>
   return (
     <BrowserRouter>
-      <RoleProvider>
-      <EventsProvider>
-        <Routed now={now} />
-        <AddEventDialog />
-        <MatchDialog />
-        <EventDialog />
-        <ScrimResultDialog />
-        <ScrimReportDialog />
-      </EventsProvider>
-      </RoleProvider>
+      <AuthProvider>
+        <EventsProvider>
+          <Routes>
+            <Route path="/" element={page(<Home now={now} />)} />
+            <Route path="/results" element={page(<Results now={now} />)} />
+            <Route path="/schedule" element={page(<Schedule now={now} />)} />
+            <Route path="/circuit" element={page(<Circuit now={now} />)} />
+            <Route path="/login" element={<Login />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <AddEventDialog />
+          <MatchDialog />
+          <EventDialog />
+          <ResultDialog />
+        </EventsProvider>
+      </AuthProvider>
     </BrowserRouter>
   )
 }

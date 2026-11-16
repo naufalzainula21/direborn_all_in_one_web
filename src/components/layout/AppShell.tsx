@@ -1,83 +1,50 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useEvents } from '../../data/events'
+import { useAuth } from '../../lib/auth'
 import { Icon } from '../Icon'
-import { navItems, type NavItem } from './nav'
-import { RoleSwitcher } from './RoleSwitcher'
-import { roleInfo, useRole } from '../../lib/role'
 
-function NavItemLink({ item, className, iconSize }: { item: NavItem; className: string; iconSize: number }) {
-  const content = (
-    <>
-      <Icon name={item.icon} size={iconSize} />
-      {item.label}
-    </>
-  )
-  if (!item.path) {
-    return (
-      <a href={`#${item.id}`} className={className} title="Coming soon">
-        {content}
-      </a>
-    )
-  }
-  return (
-    <NavLink to={item.path} end={item.path === '/'} className={({ isActive }) => `${className}${isActive ? ' is-active' : ''}`}>
-      {content}
-    </NavLink>
-  )
-}
+const NAV = [
+  { to: '/results', label: 'Results' },
+  { to: '/schedule', label: 'Schedule' },
+  { to: '/circuit', label: 'Pro Circuit' },
+]
 
+/** Header shared by every page: brand, the three sections, and the admin controls. */
 export function AppShell({ children }: { children: ReactNode }) {
+  const { admin, logout } = useAuth()
   const { openAdd } = useEvents()
-  const { role } = useRole()
-  const info = roleInfo(role ?? 'staff')
-  const items = navItems.filter((i) => info.nav.includes(i.id))
   return (
-    <div className={`app app--${info.id}`}>
-      <header className="topbar">
-        <div className="topbar__inner">
-          <Link to="/" className="brand">
-            <img src="/logo.png" alt="" className="brand__logo" />
-            <span className="brand__text">
-              <span className="brand__name">Direborn</span>
-              <span className="brand__sub">Esport division</span>
+    <div className="site">
+      <header className="site-head">
+        <div className="site-head__inner">
+          <Link to="/" className="site-brand" aria-label="Direborn Esport Division, home">
+            <img src="/logo.png" alt="" className="site-brand__logo" />
+            <span className="site-brand__text">
+              <span className="site-brand__name">Direborn</span>
+              <span className="site-brand__sub">Esport Division</span>
             </span>
           </Link>
-
-          <div className="topbar__search">
-            <label htmlFor="search" className="sr-only">Search</label>
-            <input id="search" type="search" placeholder="Search events, opponents, tournaments" />
-          </div>
-
-          <div className="topbar__actions">
-            {info.canAdd && (
-              <button type="button" className="btn btn--primary" onClick={() => openAdd()} aria-label="Add event">
-                <Icon name="plus" size={16} strokeWidth={2.4} />
-                <span className="btn__label">Add event</span>
-              </button>
+          <nav className="site-nav" aria-label="Sections">
+            {NAV.map((n) => (
+              <NavLink key={n.to} to={n.to} className={({ isActive }) => `site-nav__link${isActive ? ' is-active' : ''}`}>{n.label}</NavLink>
+            ))}
+          </nav>
+          <div className="site-head__actions">
+            {admin ? (
+              <>
+                <button type="button" className="btn btn--primary btn--sm" onClick={() => openAdd()}>
+                  <Icon name="plus" size={16} strokeWidth={2.4} /><span className="btn__label">Add to schedule</span>
+                </button>
+                <button type="button" className="site-ghost" onClick={logout}>Sign out</button>
+              </>
+            ) : (
+              <Link to="/login" className="site-ghost"><Icon name="lock" size={16} /><span>Admin login</span></Link>
             )}
-            <RoleSwitcher />
           </div>
         </div>
       </header>
-
-      <div className="shell">
-        <aside className="sidebar">
-          <nav aria-label="Main">
-            {items.map((item) => (
-              <NavItemLink key={item.id} item={item} className="sidebar__link" iconSize={18} />
-            ))}
-          </nav>
-        </aside>
-
-        <main className="main">{children}</main>
-      </div>
-
-      <nav className="tabbar" aria-label="Main">
-        {items.map((item) => (
-          <NavItemLink key={item.id} item={item} className="tabbar__link" iconSize={22} />
-        ))}
-      </nav>
+      <main className="site-main">{children}</main>
     </div>
   )
 }

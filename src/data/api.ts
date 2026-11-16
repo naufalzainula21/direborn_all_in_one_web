@@ -3,14 +3,25 @@ import type { CalendarEvent } from './types'
 /** Fields the app sends when creating an event. */
 export type NewEvent = Omit<CalendarEvent, 'id'>
 
-const TEAM_KEY_STORAGE = 'direborn.teamKey'
+const TOKEN_STORAGE = 'direborn.adminToken'
 
-function teamKey(): string | null {
-  try { return localStorage.getItem(TEAM_KEY_STORAGE) } catch { return null }
+/** Admin token from the last sign-in on this device, if it hasn't expired. */
+export function adminToken(): string | null {
+  try {
+    const t = localStorage.getItem(TOKEN_STORAGE)
+    if (!t) return null
+    if (Number(t.split('.')[0]) < Date.now()) { localStorage.removeItem(TOKEN_STORAGE); return null }
+    return t
+  } catch { return null }
 }
 
-export function saveTeamKey(key: string) {
-  try { localStorage.setItem(TEAM_KEY_STORAGE, key) } catch { /* storage unavailable */ }
+export function clearAdminToken() {
+  try { localStorage.removeItem(TOKEN_STORAGE) } catch { /* storage unavailable */ }
+}
+
+export async function login(id: string, password: string): Promise<void> {
+  const { token } = await request<{ token: string }>('/api/login', { method: 'POST', body: JSON.stringify({ id, password }) })
+  try { localStorage.setItem(TOKEN_STORAGE, token) } catch { /* storage unavailable */ }
 }
 
 export class ApiError extends Error {
@@ -24,8 +35,8 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   if (init.body) headers.set('Content-Type', 'application/json')
-  const key = teamKey()
-  if (key) headers.set('X-Team-Key', key)
+  const token = adminToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
 
   const res = await fetch(path, { ...init, headers })
   const isJson = res.headers.get('Content-Type')?.includes('application/json')

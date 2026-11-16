@@ -42,14 +42,18 @@ const SHORT: Record<string, string> = {
 export const shortTournament = (key: string) => SHORT[key] ?? pastTournaments.find((t) => t.key === key)?.name ?? key
 
 /** EPL S19 series. Times in WIB from the team's schedule (SGT = WIB + 1h). */
-const S19: { date: string; time: string; opp: string; w: number; l: number; played: boolean; note?: string }[] = [
+const S19: { date: string; time: string; opp: string; w: number; l: number; played: boolean; note?: string; stage?: string; format?: string }[] = [
   { date: '2026-10-26', time: '11:00', opp: 'Cloud Dawning', w: 2, l: 0, played: true },
   { date: '2026-10-26', time: '14:00', opp: 'Team Kinetix', w: 2, l: 0, played: true },
   { date: '2026-10-28', time: '14:00', opp: 'Yangon Galacticos', w: 2, l: 0, played: true },
   { date: '2026-10-29', time: '17:00', opp: 'Team Nemesis Academy', w: 2, l: 0, played: true },
   { date: '2026-10-30', time: '14:00', opp: 'Resp Gaming', w: 2, l: 0, played: true },
   { date: '2026-10-31', time: '11:00', opp: 'Royal Bear', w: 0, l: 2, played: true },
-  { date: '2026-11-02', time: '14:00', opp: 'ZENITH', w: 0, l: 0, played: false, note: 'Rescheduled from Tue 27 Oct (match day cancelled)' },
+  { date: '2026-11-02', time: '14:00', opp: 'ZENITH', w: 0, l: 0, played: false, note: 'Last group match. The score isn’t recorded here yet.' },
+  // Playoffs: results from dota2.ru (start times not confirmed in WIB).
+  { date: '2026-11-03', time: 'TBD', opp: 'Yangon Galacticos', w: 2, l: 0, played: true, stage: 'Playoffs · upper bracket semifinal' },
+  { date: '2026-11-04', time: 'TBD', opp: 'Royal Bear', w: 2, l: 1, played: true, stage: 'Playoffs · upper bracket final' },
+  { date: '2026-11-06', time: 'TBD', opp: 'Royal Bear', w: 3, l: 0, played: true, stage: 'Grand final', format: 'Bo5', note: 'Direborn are EPL SEA Season 19 champions ($5,000).' },
 ]
 
 export function buildOfficialSeries(games: Game[]): OfficialSeries[] {
@@ -68,7 +72,7 @@ export function buildOfficialSeries(games: Game[]): OfficialSeries[] {
     out.push({
       key: `EPL S19|${m.date}|${m.opp}`, date: m.date, time: m.time, tournament: shortTournament('EPL S19'), tourKey: 'EPL S19',
       opp: m.opp, w: m.w, l: m.l, won: m.played ? m.w > m.l : null, games: [],
-      format: 'Bo3', stage: 'Group stage · round robin', note: m.note,
+      format: m.format ?? 'Bo3', stage: m.stage ?? 'Group stage · round robin', note: m.note,
     })
   }
   // Newest first (TBD sorts as end of day)

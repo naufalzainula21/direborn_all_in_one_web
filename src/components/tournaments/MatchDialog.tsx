@@ -25,7 +25,7 @@ export function MatchDialog() {
   const game = s?.games.find((g) => g.id === gameId) ?? null
   const sgt = (t: string) => { const [h, m] = t.split(':').map(Number); return `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}` }
   const start = s && s.time !== 'TBD' ? `${s.date}T${s.time}:00+07:00` : null
-  const oppRow = s && s.tourKey === 'EPL S19' ? running.standings.findIndex(([t]) => t === s.opp) : -1
+  const oppRow = s && s.tourKey === 'EPL S19' && !!s.stage?.startsWith('Group') ? running.standings.findIndex(([t]) => t === s.opp) : -1
   const usRow = running.standings.findIndex(([t]) => t === 'Direborn')
   const facts: [string, string][] = s ? [
     ['Tournament', s.tournament],
@@ -34,8 +34,8 @@ export function MatchDialog() {
     ['Time', s.time === 'TBD' ? 'To be confirmed' : `${s.time} WIB · ${sgt(s.time)} SGT`],
     ['Status', s.won === null ? (start ? countdown(start, new Date()) : 'Upcoming') : `${s.won ? 'Won' : 'Lost'} ${s.w}–${s.l}`],
     ...(oppRow >= 0 ? [
-      ['Opponent in standings', `${oppRow + 1}. ${s.opp} · ${running.standings[oppRow][1]} (games ${running.standings[oppRow][2]})`] as [string, string],
-      ['Direborn in standings', `${usRow + 1}. Direborn · ${running.standings[usRow][1]} (games ${running.standings[usRow][2]})`] as [string, string],
+      ['Opponent in standings (31 Oct)', `${oppRow + 1}. ${s.opp} · ${running.standings[oppRow][1]} (games ${running.standings[oppRow][2]})`] as [string, string],
+      ['Direborn in standings (31 Oct)', `${usRow + 1}. Direborn · ${running.standings[usRow][1]} (games ${running.standings[usRow][2]})`] as [string, string],
     ] : []),
   ] : []
   const dateLabel = s ? parseDay(s.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''
