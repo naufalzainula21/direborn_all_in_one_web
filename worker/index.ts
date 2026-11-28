@@ -84,7 +84,7 @@ function toEvent(r: EventRow) {
     time: r.time,
     type: r.type,
     title: r.title,
-    detail: r.detail,
+    detail: r.detail === 'Added in Google Calendar' ? '' : r.detail, // internal marker, not for display
     ...(r.opponent ? { opponent: r.opponent } : {}),
     ...(r.status ? { status: r.status } : {}),
     ...(r.notes ? { notes: r.notes } : {}),

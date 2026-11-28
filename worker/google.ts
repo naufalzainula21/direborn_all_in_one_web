@@ -133,6 +133,23 @@ function toGoogle(r: EventRow) {
   return { summary: summaryOf(r), description: r.notes ?? '', start, end, colorId: COLOR[r.type] ?? '8', extendedProperties: { private: priv } }
 }
 
+/** Guess the app's event type from a title typed in Google Calendar. */
+export function guessType(title: string): string {
+  if (/^scrims?\b/i.test(title)) return 'scrim'
+  if (/\b(practice|vod|review|draft prep|pubs?|drills?|training|bootcamp practice)\b/i.test(title)) return 'practice'
+  if (/\bvs\.?\s|\b(epl|dreamleague|qualifiers?|finals?|playoffs?|group stage|league|cup|major|esl|pgl|blast|fissure|tournament|bo[1235])\b/i.test(title)) return 'tournament'
+  return 'other'
+}
+
+/** Type, title and opponent for an event that was created in Google ("EPL vs YG", "Scrim vs XG"). */
+function readGoogleTitle(summary: string): { type: string; title: string; opponent: string | null } {
+  const type = guessType(summary)
+  const vs = /^(.*?)\s*\bvs\.?\s+(.+)$/i.exec(summary)
+  if (type === 'tournament' && vs) return { type, title: vs[1].trim() || 'Match', opponent: vs[2].trim() }
+  if (type === 'scrim' && vs) return { type, title: summary, opponent: vs[2].trim() }
+  return { type, title: summary, opponent: null }
+}
+
 /** Google's web editor saves descriptions as light HTML. */
 function plainText(html: string): string {
   return html
@@ -153,7 +170,11 @@ type RowFields = Omit<EventRow, 'id' | 'google_id' | 'google_updated' | 'sync_pe
 function fromGoogle(g: GoogleEvent, old: EventRow | null): RowFields | null {
   if (!g.start) return null
   const p = g.extendedProperties?.private ?? {}
-  const type = (TYPES as readonly string[]).includes(p.type) ? p.type : old?.type ?? 'other'
+  const appMade = (TYPES as readonly string[]).includes(p.type)
+  const googleMade = !appMade && (!old || old.detail === FROM_GOOGLE)
+  const summaryText = (g.summary ?? '').trim() || '(No title)'
+  const guessed = googleMade ? readGoogleTitle(summaryText) : null
+  const type = appMade ? p.type : guessed ? guessed.type : old?.type ?? 'other'
   let date: string, time: string, minutes: number | null = null
   if (g.start.dateTime) {
     ;({ date, time } = wib(g.start.dateTime))
@@ -162,10 +183,12 @@ function fromGoogle(g: GoogleEvent, old: EventRow | null): RowFields | null {
     date = g.start.date; time = 'TBD'
   } else return null
 
-  const summary = (g.summary ?? '').trim() || '(No title)'
+  const summary = summaryText
   let title = summary
   let opponent: string | null = p.opponent ?? old?.opponent ?? null
-  if (type === 'tournament') {
+  if (guessed) {
+    title = guessed.title; opponent = guessed.opponent
+  } else if (type === 'tournament') {
     const m = /^(.*?)\s*\|\s*vs\s+(.+)$/.exec(summary)
     if (m) { title = m[1]; opponent = m[2] } else opponent = null
   } else if (type === 'scrim') {
@@ -326,6 +349,15 @@ export async function runSync(env: Env, db: D1Database): Promise<SyncResult> {
     if (!(await getState(db, 'migrated_google_public'))) {
       await db.prepare('UPDATE events SET visibility = ? WHERE google_id IS NOT NULL AND detail = ? AND sync_pending = 0').bind('public', FROM_GOOGLE).run()
       await setState(db, 'migrated_google_public', '1')
+    }
+    // Once: give events made in Google a type from their title (they all came in as "Team event").
+    if (!(await getState(db, 'migrated_google_types'))) {
+      const { results } = await db.prepare('SELECT id, title, opponent FROM events WHERE detail = ? AND sync_pending = 0').bind(FROM_GOOGLE).all<{ id: string; title: string; opponent: string | null }>()
+      for (const r of results) {
+        const t = readGoogleTitle(r.title)
+        await db.prepare('UPDATE events SET type = ?, title = ?, opponent = ? WHERE id = ?').bind(t.type, t.title.slice(0, 100), t.opponent?.slice(0, 60) ?? null, r.id).run()
+      }
+      await setState(db, 'migrated_google_types', '1')
     }
     const { results: dels } = await db.prepare('SELECT google_id FROM google_deletes LIMIT 50').all<{ google_id: string }>()
     for (const d of dels) await pushDelete(env, db, d.google_id)
