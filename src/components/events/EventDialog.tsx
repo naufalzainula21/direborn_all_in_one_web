@@ -10,7 +10,7 @@ const TYPE_LABEL: Record<EventType, string> = { tournament: 'Match', scrim: 'Scr
 
 /** Details for an event the admin added. Visitors read; the admin can add a result or delete. */
 export function EventDialog() {
-  const { eventDetail: e, closeEvent, remove, source, openAdd, openResult } = useEvents()
+  const { eventDetail: e, closeEvent, remove, source, openAdd, openEdit, openResult } = useEvents()
   const { admin } = useAuth()
   const canEdit = source === 'db' && admin
   const ref = useRef<HTMLDialogElement>(null)
@@ -34,13 +34,14 @@ export function EventDialog() {
   const start = e && e.time !== 'TBD' ? `${e.date}T${e.time}:00+07:00` : null
   const facts: [string, string][] = e ? [
     ['Type', TYPE_LABEL[e.type]],
+    ...(admin ? [['Who sees it', e.visibility === 'team' ? 'Team only (you and coach)' : 'Everyone (public)'] as [string, string]] : []),
     ['Date', parseDay(e.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })],
     ['Time', e.time === 'TBD' ? 'To be confirmed' : `${e.time} WIB`],
     ...(start ? [['Starts', countdown(start, new Date()).replace('Live now', 'Started')] as [string, string]] : []),
     ...(e.opponent ? [['Opponent', e.opponent] as [string, string]] : []),
     ['Details', e.detail || '—'],
   ] : []
-  const isMatch = e?.type === 'tournament'
+  const isMatch = e?.type === 'tournament' || e?.type === 'scrim'
   const outcome = e ? outcomeOf(e) : null
   const canResult = !!e && isMatch && canEdit && (hasResult(e) || isPast(e, new Date()))
 
@@ -82,7 +83,10 @@ export function EventDialog() {
           </div>
           <footer className="sheet__foot">
             {canEdit && (
-              <button type="button" className="ghost-btn ghost-btn--danger" disabled={busy} onClick={onDelete}>{busy ? 'Deleting…' : 'Delete'}</button>
+              <>
+                <button type="button" className="ghost-btn ghost-btn--danger" disabled={busy} onClick={onDelete}>{busy ? 'Deleting…' : 'Delete'}</button>
+                <button type="button" className="ghost-btn" onClick={() => openEdit(e)}>Edit</button>
+              </>
             )}
             {canResult ? (
               <button type="button" className="btn btn--primary" onClick={() => { const x = e; closeEvent(); openResult(x) }}>

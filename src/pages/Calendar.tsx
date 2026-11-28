@@ -1,0 +1,333 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { BackHome } from '../components/BackHome'
+import { Icon } from '../components/Icon'
+import { fetchFeedUrl } from '../data/api'
+import { useEvents, visibilityOf } from '../data/events'
+import type { CalendarEvent, EventType } from '../data/types'
+import { useAuth } from '../lib/auth'
+import { addDays, mondayOf, parseDay, toISODate, todayISO } from '../lib/format'
+
+type View = 'month' | 'week' | 'list'
+
+const TYPES: { id: EventType; label: string }[] = [
+  { id: 'tournament', label: 'Match' },
+  { id: 'scrim', label: 'Scrim' },
+  { id: 'practice', label: 'Practice' },
+  { id: 'other', label: 'Team event' },
+]
+const TYPE_LABEL = Object.fromEntries(TYPES.map((t) => [t.id, t.label])) as Record<EventType, string>
+const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+/** Minutes an event lasts, the same rule the Google feed uses. */
+function minutesOf(e: CalendarEvent): number {
+  if (e.durationMin) return e.durationMin
+  const bo = /\bBo(\d)\b/.exec(e.detail)
+  if (bo && (e.type === 'tournament' || e.type === 'scrim')) return Math.max(1, Number(bo[1])) * 60
+  return 120
+}
+
+function timeRange(e: CalendarEvent): string {
+  if (e.time === 'TBD') return 'Time TBD'
+  const [h, m] = e.time.split(':').map(Number)
+  const end = h * 60 + m + minutesOf(e)
+  const fmt = (x: number) => `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`
+  return `${e.time}–${fmt(end)}`
+}
+
+const nameOf = (e: CalendarEvent) => (e.type === 'tournament' && e.opponent ? `vs ${e.opponent}` : e.title)
+
+const monthLabel = (iso: string) => parseDay(iso).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+const longDay = (iso: string) => parseDay(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+
+function addMonths(iso: string, n: number): string {
+  const d = parseDay(iso)
+  return toISODate(new Date(d.getFullYear(), d.getMonth() + n, 1))
+}
+
+/** Private calendar for the admin and coach: every date, every kind of event. */
+export function Calendar({ now }: { now: Date }) {
+  const { admin } = useAuth()
+  if (!admin) {
+    return (
+      <>
+        <div className="page-top">
+          <BackHome />
+          <h1 className="page-h1">Team calendar</h1>
+        </div>
+        <div className="card cal-locked">
+          <Icon name="lock" size={22} />
+          <div>
+            <h2 className="card__title">This calendar is private</h2>
+            <p className="muted small">Scrims, practice and meetings are only for the admin and coach. Sign in to see them.</p>
+          </div>
+          <Link to="/login?next=/calendar" className="btn btn--primary">Sign in</Link>
+        </div>
+      </>
+    )
+  }
+  return <TeamCalendar now={now} />
+}
+
+function TeamCalendar({ now }: { now: Date }) {
+  const { allEvents, openAdd, openEvent, source } = useEvents()
+  const today = todayISO(now)
+  const [view, setView] = useState<View>('month')
+  const [cursor, setCursor] = useState(today) // any day inside the shown month / week
+  const [selected, setSelected] = useState(today)
+  const [hidden, setHidden] = useState<Set<EventType>>(new Set())
+
+  const shown = useMemo(() => allEvents.filter((e) => !hidden.has(e.type)), [allEvents, hidden])
+  const byDay = useMemo(() => {
+    const m = new Map<string, CalendarEvent[]>()
+    for (const e of shown) m.set(e.date, [...(m.get(e.date) ?? []), e])
+    return m
+  }, [shown])
+
+  const toggle = (t: EventType) => setHidden((h) => { const n = new Set(h); if (n.has(t)) n.delete(t); else n.add(t); return n })
+
+  const step = (dir: 1 | -1) => {
+    if (view === 'month') setCursor((c) => addMonths(c, dir))
+    else if (view === 'week') setCursor((c) => addDays(c, 7 * dir))
+    else setCursor((c) => addDays(c, 30 * dir))
+  }
+  const goToday = () => { setCursor(today); setSelected(today) }
+  const pick = (iso: string) => { setSelected(iso); setCursor(iso) }
+
+  const weekStart = mondayOf(cursor)
+  const title =
+    view === 'month' ? monthLabel(cursor)
+      : view === 'week' ? `${parseDay(weekStart).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} – ${parseDay(addDays(weekStart, 6)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+        : `From ${parseDay(cursor).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+
+  return (
+    <>
+      <div className="page-top page-top--row">
+        <div className="page-top">
+          <BackHome />
+          <h1 className="page-h1">Team calendar</h1>
+          <p className="muted">Only you and coach can see this. All times in WIB (UTC+7).</p>
+        </div>
+        <button type="button" className="btn btn--primary" onClick={() => openAdd(selected, 'scrim')}>
+          <Icon name="plus" size={16} strokeWidth={2.4} /><span>Add event</span>
+        </button>
+      </div>
+      {source === 'offline' && <p className="notice">The calendar database can’t be reached right now, so team events aren’t showing.</p>}
+
+      <div className="cal-toolbar">
+        <div className="cal-nav">
+          <button type="button" className="icon-btn" aria-label="Previous" onClick={() => step(-1)}><Icon name="chevronLeft" size={18} /></button>
+          <h2 className="cal-nav__title">{title}</h2>
+          <button type="button" className="icon-btn" aria-label="Next" onClick={() => step(1)}><Icon name="chevronLeft" size={18} className="flip" /></button>
+          <button type="button" className="btn btn--outline btn--sm" onClick={goToday}>Today</button>
+        </div>
+        <div className="segmented" role="radiogroup" aria-label="View">
+          {(['month', 'week', 'list'] as const).map((v) => (
+            <button key={v} type="button" role="radio" aria-checked={view === v}
+              className={`segmented__btn${view === v ? ' is-active' : ''}`} onClick={() => setView(v)}>
+              {v === 'month' ? 'Month' : v === 'week' ? 'Week' : 'List'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="cal-filters" role="group" aria-label="Show event types">
+        {TYPES.map((t) => (
+          <button key={t.id} type="button" aria-pressed={!hidden.has(t.id)}
+            className={`cal-filter cal-filter--${t.id}${hidden.has(t.id) ? ' is-off' : ''}`} onClick={() => toggle(t.id)}>
+            <span className="cal-dot" aria-hidden="true" />{t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className={`cal-layout${view === 'month' ? '' : ' cal-layout--single'}`}>
+        <div className="cal-main">
+          {view === 'month' && <MonthGrid cursor={cursor} today={today} selected={selected} byDay={byDay} onPick={pick} />}
+          {view === 'week' && <WeekView start={weekStart} today={today} byDay={byDay} onOpen={openEvent} onAdd={(d) => openAdd(d, 'scrim')} />}
+          {view === 'list' && <ListView from={cursor} today={today} byDay={byDay} onOpen={openEvent} />}
+        </div>
+        {view === 'month' && (
+          <aside className="cal-side card">
+            <DayPanel day={selected} today={today} events={byDay.get(selected) ?? []} onOpen={openEvent} onAdd={() => openAdd(selected, 'scrim')} />
+          </aside>
+        )}
+      </div>
+
+      <GoogleCard />
+    </>
+  )
+}
+
+function MonthGrid({ cursor, today, selected, byDay, onPick }: {
+  cursor: string; today: string; selected: string; byDay: Map<string, CalendarEvent[]>; onPick: (iso: string) => void
+}) {
+  const first = `${cursor.slice(0, 7)}-01`
+  const last = addDays(addMonths(first, 1), -1)
+  const start = mondayOf(first)
+  const end = addDays(mondayOf(last), 6)
+  const days: string[] = []
+  for (let d = start; d <= end; d = addDays(d, 1)) days.push(d)
+  const month = cursor.slice(0, 7)
+
+  return (
+    <div className="cal-month card">
+      <div className="cal-month__dow" aria-hidden="true">{DOW.map((d) => <span key={d}>{d}</span>)}</div>
+      <div className="cal-month__grid">
+        {days.map((d) => {
+          const list = byDay.get(d) ?? []
+          const out = !d.startsWith(month)
+          const cls = ['cal-cell', out && 'is-out', d === today && 'is-today', d === selected && 'is-selected'].filter(Boolean).join(' ')
+          return (
+            <button key={d} type="button" className={cls} onClick={() => onPick(d)} aria-pressed={d === selected}
+              aria-label={`${longDay(d)}${list.length ? `, ${list.length} event${list.length > 1 ? 's' : ''}` : ''}`}>
+              <span className="cal-cell__num">{parseDay(d).getDate()}</span>
+              <span className="cal-cell__chips">
+                {list.slice(0, 3).map((e) => (
+                  <span key={e.id} className={`cal-chip cal-chip--${e.type}`}>
+                    {e.time !== 'TBD' && <b>{e.time}</b>} {nameOf(e)}
+                  </span>
+                ))}
+                {list.length > 3 && <span className="cal-chip cal-chip--more">+{list.length - 3} more</span>}
+              </span>
+              {list.length > 0 && (
+                <span className="cal-cell__dots" aria-hidden="true">
+                  {list.slice(0, 4).map((e) => <span key={e.id} className={`cal-dot cal-dot--${e.type}`} />)}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function EventRow({ e, onOpen }: { e: CalendarEvent; onOpen: (e: CalendarEvent) => void }) {
+  const team = visibilityOf(e) === 'team'
+  return (
+    <li>
+      <button type="button" className={`cal-event cal-event--${e.type}`} onClick={() => onOpen(e)}>
+        <span className="cal-event__time">{timeRange(e)}</span>
+        <span className="cal-event__main">
+          <span className="cal-event__name">{nameOf(e)}</span>
+          <span className="small muted">{e.type === 'tournament' ? [e.title, e.detail].filter(Boolean).join(' · ') : e.detail}</span>
+        </span>
+        <span className="cal-event__tags">
+          <span className={`badge badge--type-${e.type}`}>{TYPE_LABEL[e.type]}</span>
+          {team ? <span className="badge badge--neutral" title="Only you and coach see this">Team only</span> : <span className="badge badge--est">Public</span>}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function DayPanel({ day, today, events, onOpen, onAdd }: {
+  day: string; today: string; events: CalendarEvent[]; onOpen: (e: CalendarEvent) => void; onAdd: () => void
+}) {
+  return (
+    <div className="cal-day">
+      <div className="cal-day__head">
+        <div>
+          <span className="cal-day__eyebrow">{day === today ? 'Today' : parseDay(day).toLocaleDateString('en-GB', { year: 'numeric' })}</span>
+          <h3 className="cal-day__title">{longDay(day)}</h3>
+        </div>
+        <button type="button" className="btn btn--outline btn--sm" onClick={onAdd}><Icon name="plus" size={14} strokeWidth={2.4} /><span>Add</span></button>
+      </div>
+      {events.length ? (
+        <ul className="cal-events">{events.map((e) => <EventRow key={e.id} e={e} onOpen={onOpen} />)}</ul>
+      ) : (
+        <p className="muted small cal-empty">Nothing on this day.</p>
+      )}
+    </div>
+  )
+}
+
+function WeekView({ start, today, byDay, onOpen, onAdd }: {
+  start: string; today: string; byDay: Map<string, CalendarEvent[]>; onOpen: (e: CalendarEvent) => void; onAdd: (d: string) => void
+}) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
+  return (
+    <div className="cal-week">
+      {days.map((d) => {
+        const list = byDay.get(d) ?? []
+        return (
+          <section key={d} className={`cal-week__day card${d === today ? ' is-today' : ''}`}>
+            <header className="cal-week__head">
+              <span><span className="cal-week__dow">{d === today ? 'Today' : parseDay(d).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                <span className="cal-week__num">{parseDay(d).getDate()}</span></span>
+              <button type="button" className="icon-btn" aria-label={`Add on ${longDay(d)}`} onClick={() => onAdd(d)}><Icon name="plus" size={16} /></button>
+            </header>
+            {list.length ? <ul className="cal-events">{list.map((e) => <EventRow key={e.id} e={e} onOpen={onOpen} />)}</ul>
+              : <p className="muted small cal-empty">Free</p>}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+function ListView({ from, today, byDay, onOpen }: {
+  from: string; today: string; byDay: Map<string, CalendarEvent[]>; onOpen: (e: CalendarEvent) => void
+}) {
+  const days: string[] = []
+  for (let i = 0; i < 60; i++) { const d = addDays(from, i); if (byDay.has(d)) days.push(d) }
+  if (!days.length) return <div className="card"><p className="muted">Nothing scheduled in the next 60 days.</p></div>
+  return (
+    <div className="cal-list">
+      {days.map((d) => (
+        <section key={d} className="cal-list__day">
+          <h3 className={`cal-list__label${d === today ? ' is-today' : ''}`}>{d === today ? `Today · ${longDay(d)}` : longDay(d)}</h3>
+          <ul className="cal-events card">{byDay.get(d)!.map((e) => <EventRow key={e.id} e={e} onOpen={onOpen} />)}</ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/** Subscribe link for Google Calendar (or Apple / Outlook). */
+function GoogleCard() {
+  const [url, setUrl] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+
+  const load = async () => {
+    setBusy(true); setError('')
+    try { setUrl((await fetchFeedUrl()).url) } catch (err) { setError(err instanceof Error ? err.message : 'Could not get the link.') }
+    finally { setBusy(false) }
+  }
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); setCopied(true); window.setTimeout(() => setCopied(false), 2000) } catch { /* select the text instead */ }
+  }
+  const google = url ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(url.replace(/^https:/, 'webcal:'))}` : ''
+
+  return (
+    <section className="card gcal">
+      <div className="gcal__head">
+        <Icon name="calendar" size={22} />
+        <div>
+          <h2 className="card__title">Show this in Google Calendar</h2>
+          <p className="muted small">Subscribe once and every event here appears in your Google Calendar, and updates when you change it here. Your coach can add the same link to theirs.</p>
+        </div>
+      </div>
+      {!url ? (
+        <button type="button" className="btn btn--primary" disabled={busy} onClick={load}>{busy ? 'Getting link…' : 'Get my calendar link'}</button>
+      ) : (
+        <>
+          <div className="gcal__link">
+            <input readOnly value={url} aria-label="Calendar link" onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className="btn btn--outline btn--sm" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+          </div>
+          <a className="btn btn--primary" href={google} target="_blank" rel="noreferrer">Add to Google Calendar ↗</a>
+          <ol className="gcal__steps small">
+            <li>Tap <b>Add to Google Calendar</b> and confirm with <b>Add</b>. If that doesn’t open, go to Google Calendar on a computer, click <b>+</b> next to <b>Other calendars</b>, choose <b>From URL</b>, paste the link and click <b>Add calendar</b>.</li>
+            <li>It shows up as <b>Direborn team</b>. Google refreshes it by itself, usually every few hours, so new changes can take a while to appear.</li>
+            <li>On iPhone, the calendar appears once your Google account is in the iPhone Calendar app. You can also paste the link in Settings → Calendar → Accounts → Add Subscribed Calendar.</li>
+          </ol>
+          <p className="small muted">Keep this link private: anyone who has it can see the team calendar. Changing the admin password makes a new link and turns the old one off.</p>
+        </>
+      )}
+      {error && <p className="field__error" role="alert">{error}</p>}
+    </section>
+  )
+}

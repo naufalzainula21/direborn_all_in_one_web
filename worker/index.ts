@@ -8,6 +8,11 @@
  * Secrets: ADMIN_ID (default "admin") and ADMIN_PASSWORD. If ADMIN_PASSWORD
  * isn't set, the older TEAM_KEY secret is used as the password.
  * POST /api/login returns a signed token; changes need `Authorization: Bearer <token>`.
+ *
+ * Every event is either 'public' (shown to visitors) or 'team' (only the signed-in
+ * admin sees it). GET /api/calendar.ics?k=<feed key> serves every event as a
+ * calendar feed that Google Calendar can subscribe to; GET /api/feed gives the
+ * signed-in admin that link.
  */
 
 // Minimal Cloudflare types so this file needs no extra packages.
@@ -33,6 +38,7 @@ interface Env {
 
 const TYPES = ['tournament', 'scrim', 'practice', 'other'] as const
 const STATUSES = ['confirmed', 'pending', 'played'] as const
+const VISIBILITIES = ['public', 'team'] as const
 
 interface EventRow {
   id: string
@@ -47,7 +53,14 @@ interface EventRow {
   score_us?: number | null
   score_them?: number | null
   match_ids?: string | null
+  visibility?: string | null
+  duration_min?: number | null
 }
+
+/** Rows saved before visibility existed: matches and team events were public, scrims and practice weren't. */
+const visibilityOf = (r: Pick<EventRow, 'type' | 'visibility'>) =>
+  r.visibility === 'public' || r.visibility === 'team' ? r.visibility : r.type === 'tournament' || r.type === 'other' ? 'public' : 'team'
+const PUBLIC_SQL = "(visibility = 'public' OR (visibility IS NULL AND type IN ('tournament', 'other')))"
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS events (
@@ -70,6 +83,8 @@ const MIGRATIONS = [
   'ALTER TABLE events ADD COLUMN score_us INTEGER',
   'ALTER TABLE events ADD COLUMN score_them INTEGER',
   'ALTER TABLE events ADD COLUMN match_ids TEXT',
+  'ALTER TABLE events ADD COLUMN visibility TEXT',
+  'ALTER TABLE events ADD COLUMN duration_min INTEGER',
 ]
 
 let schemaReady: Promise<unknown> | null = null
@@ -109,6 +124,8 @@ function toEvent(r: EventRow) {
     ...(r.notes ? { notes: r.notes } : {}),
     ...(r.score_us != null && r.score_them != null ? { scoreUs: r.score_us, scoreThem: r.score_them } : {}),
     ...(r.match_ids ? { matchIds: r.match_ids.split(',') } : {}),
+    visibility: visibilityOf(r),
+    ...(r.duration_min ? { durationMin: r.duration_min } : {}),
   }
 }
 
@@ -144,6 +161,10 @@ function parsePatch(body: unknown): Record<string, unknown> | string {
     if (b.notes != null && notes === null) return 'Notes are too long (max 500 characters).'
     out.notes = notes || null
   }
+  // Editing the event itself (all optional).
+  const fields = parseFields(b, true)
+  if (typeof fields === 'string') return fields
+  Object.assign(out, fields)
   if (Object.keys(out).length === 0) return 'Nothing to update.'
   return out
 }
@@ -154,27 +175,70 @@ function str(v: unknown, max: number): string | null {
   return s.length <= max ? s : null
 }
 
+/**
+ * Validate the event's own fields. With partial=true only the fields present are
+ * checked and returned (for PATCH); otherwise the required ones must be there.
+ */
+function parseFields(b: Record<string, unknown>, partial: boolean): Record<string, unknown> | string {
+  const out: Record<string, unknown> = {}
+  const has = (k: string) => !partial || k in b
+  if (has('type')) {
+    if (!TYPES.includes(b.type as (typeof TYPES)[number])) return 'Unknown event type.'
+    out.type = b.type
+  }
+  if (has('date')) {
+    const date = str(b.date, 10)
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Date must be YYYY-MM-DD.'
+    out.date = date
+  }
+  if (has('time')) {
+    const time = str(b.time, 5)
+    if (!time || !(time === 'TBD' || /^([01]\d|2[0-3]):[0-5]\d$/.test(time))) return 'Time must be HH:MM or TBD.'
+    out.time = time
+  }
+  if (has('title')) {
+    const title = str(b.title, 100)
+    if (!title) return 'Title is required (max 100 characters).'
+    out.title = title
+  }
+  if (has('detail')) {
+    const detail = b.detail == null ? '' : str(b.detail, 200)
+    if (detail === null) return 'Detail is too long.'
+    out.detail = detail
+  }
+  if ('opponent' in b) {
+    const opponent = b.opponent == null ? null : str(b.opponent, 60)
+    if (b.opponent != null && opponent === null) return 'Opponent is too long.'
+    out.opponent = opponent || null
+  }
+  if ('visibility' in b) {
+    if (!VISIBILITIES.includes(b.visibility as (typeof VISIBILITIES)[number])) return 'Visibility must be public or team.'
+    out.visibility = b.visibility
+  }
+  if ('durationMin' in b) {
+    const d = b.durationMin
+    if (d !== null && !(Number.isInteger(d) && (d as number) >= 15 && (d as number) <= 24 * 60)) return 'Duration must be 15 minutes to 24 hours.'
+    out.duration_min = d
+  }
+  return out
+}
+
+type NewRow = Omit<EventRow, 'id'>
+
 /** Validate a POST body; returns the row or an error message. */
-function parseEvent(body: unknown): Omit<EventRow, 'id'> | string {
+function parseEvent(body: unknown): NewRow | string {
   if (!body || typeof body !== 'object') return 'Invalid body.'
   const b = body as Record<string, unknown>
-  const type = b.type as (typeof TYPES)[number]
-  if (!TYPES.includes(type)) return 'Unknown event type.'
-  const date = str(b.date, 10)
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Date must be YYYY-MM-DD.'
-  const time = str(b.time, 5)
-  if (!time || !(time === 'TBD' || /^([01]\d|2[0-3]):[0-5]\d$/.test(time))) return 'Time must be HH:MM or TBD.'
-  const title = str(b.title, 100)
-  if (!title) return 'Title is required (max 100 characters).'
-  const detail = b.detail == null ? '' : str(b.detail, 200)
-  if (detail === null) return 'Detail is too long.'
-  const opponent = b.opponent == null ? null : str(b.opponent, 60)
-  if (b.opponent != null && opponent === null) return 'Opponent is too long.'
+  const fields = parseFields(b, false)
+  if (typeof fields === 'string') return fields
   const status = b.status == null ? null : (b.status as string)
   if (status !== null && !STATUSES.includes(status as (typeof STATUSES)[number])) return 'Unknown status.'
   const notes = b.notes == null ? null : str(b.notes, 500)
   if (b.notes != null && notes === null) return 'Notes are too long (max 500 characters).'
-  return { date, time, type, title, detail, opponent: opponent || null, status, notes: notes || null }
+  const row = { opponent: null, ...fields, status, notes: notes || null } as NewRow
+  row.visibility = visibilityOf(row)
+  row.duration_min = (fields.duration_min as number | null | undefined) ?? null
+  return row
 }
 
 const TOKEN_DAYS = 30
@@ -210,6 +274,86 @@ async function authorized(request: Request, env: Env): Promise<boolean> {
   return sameText(m[2], await sign(secret, `direborn-admin|${adminId(env)}|${m[1]}`))
 }
 
+/** Secret key in the calendar feed link. Changing the admin password changes it. */
+const feedKey = async (env: Env) => (await sign(adminPassword(env), `direborn-ics|${adminId(env)}`)).slice(0, 32)
+
+/** Escape text for an iCalendar property value. */
+const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+
+/** Fold a content line at 75 bytes, as RFC 5545 asks. */
+function fold(line: string): string {
+  const enc = new TextEncoder()
+  const out: string[] = []
+  let cur = '', bytes = 0
+  for (const ch of line) {
+    const n = enc.encode(ch).length
+    if (bytes + n > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0 }
+    cur += ch; bytes += n
+  }
+  out.push(cur)
+  return out.join('\r\n ')
+}
+
+/** 20261128T120000Z */
+const icsUtc = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const icsDay = (iso: string) => iso.replace(/-/g, '')
+
+/** Minutes an event lasts: its own duration, else from the Bo format, else 2 hours. */
+function minutesOf(r: EventRow): number {
+  if (r.duration_min) return r.duration_min
+  const bo = /\bBo(\d)\b/.exec(r.detail)
+  if (bo && (r.type === 'tournament' || r.type === 'scrim')) return Math.max(1, Number(bo[1])) * 60
+  return 120
+}
+
+const TYPE_NAME: Record<string, string> = { tournament: 'Match', scrim: 'Scrim', practice: 'Practice', other: 'Team event' }
+
+function toIcs(rows: EventRow[], host: string): string {
+  const stamp = icsUtc(new Date())
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Direborn//Team calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'X-WR-CALNAME:Direborn team', 'X-WR-TIMEZONE:Asia/Jakarta', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H',
+  ]
+  for (const r of rows) {
+    lines.push('BEGIN:VEVENT', `UID:${r.id}@${host}`, `DTSTAMP:${stamp}`)
+    if (r.time === 'TBD') {
+      const [y, m, d] = r.date.split('-').map(Number)
+      const next = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
+      lines.push(`DTSTART;VALUE=DATE:${icsDay(r.date)}`, `DTEND;VALUE=DATE:${icsDay(next)}`)
+    } else {
+      const start = new Date(`${r.date}T${r.time}:00+07:00`)
+      lines.push(`DTSTART:${icsUtc(start)}`, `DTEND:${icsUtc(new Date(start.getTime() + minutesOf(r) * 60_000))}`)
+    }
+    const title = r.type === 'tournament' && r.opponent ? `${r.title}: Direborn vs ${r.opponent}` : r.title
+    const desc = [
+      `${TYPE_NAME[r.type] ?? 'Event'}${visibilityOf(r) === 'team' ? ' (team only)' : ''}`,
+      r.time === 'TBD' ? 'Time not set yet' : '',
+      r.detail, r.opponent && r.type !== 'tournament' ? `Opponent: ${r.opponent}` : '',
+      r.score_us != null && r.score_them != null ? `Result: ${r.score_us}-${r.score_them}` : '',
+      r.notes ?? '', `https://${host}/calendar`,
+    ].filter(Boolean).join('\n')
+    lines.push(`SUMMARY:${icsText(title)}`, `DESCRIPTION:${icsText(desc)}`, `CATEGORIES:${TYPE_NAME[r.type] ?? 'Event'}`, 'END:VEVENT')
+  }
+  lines.push('END:VCALENDAR')
+  return lines.map(fold).join('\r\n') + '\r\n'
+}
+
+async function handleFeed(request: Request, env: Env, url: URL): Promise<Response> {
+  if (!adminPassword(env)) return error(503, 'Admin login isn’t set up yet.')
+  const k = url.searchParams.get('k') ?? ''
+  if (!sameText(k, await feedKey(env))) return error(404, 'Not found.')
+  if (!env.DB) return error(503, 'Database not connected.')
+  await ensureSchema(env.DB)
+  const { results } = await env.DB.prepare('SELECT * FROM events ORDER BY date, time LIMIT 3000').all<EventRow>()
+  return new Response(toIcs(results, url.host), {
+    headers: {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': 'inline; filename="direborn.ics"',
+      'Cache-Control': 'no-store',
+    },
+  })
+}
+
 async function handleLogin(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return error(405, 'Method not allowed.')
   if (!adminPassword(env)) return error(503, 'Admin login isn’t set up yet. Add the ADMIN_PASSWORD secret in Cloudflare.')
@@ -226,6 +370,11 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   const parts = url.pathname.replace(/\/+$/, '').split('/').filter(Boolean) // ['api', 'events', id?]
   if (parts[1] === 'login' && parts.length === 2) return handleLogin(request, env)
   if (parts[1] === 'session' && parts.length === 2) return json({ admin: await authorized(request, env) })
+  if (parts[1] === 'calendar.ics' && parts.length === 2 && request.method === 'GET') return handleFeed(request, env, url)
+  if (parts[1] === 'feed' && parts.length === 2) {
+    if (!(await authorized(request, env))) return error(401, 'Sign in as admin to get the calendar link.')
+    return json({ url: `https://${url.host}/api/calendar.ics?k=${await feedKey(env)}` })
+  }
 
   if (!env.DB) return error(503, 'Database not connected.')
   await ensureSchema(env.DB)
@@ -236,9 +385,13 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if (request.method === 'GET' && !id) {
     const from = url.searchParams.get('from')
     const to = url.searchParams.get('to')
-    let sql = 'SELECT * FROM events'
+    const where: string[] = []
     const binds: string[] = []
-    if (from && to) { sql += ' WHERE date BETWEEN ? AND ?'; binds.push(from, to) }
+    // Visitors only get public events; the admin gets everything.
+    if (!(await authorized(request, env))) where.push(PUBLIC_SQL)
+    if (from && to) { where.push('date BETWEEN ? AND ?'); binds.push(from, to) }
+    let sql = 'SELECT * FROM events'
+    if (where.length) sql += ` WHERE ${where.join(' AND ')}`
     sql += ' ORDER BY date, time LIMIT 2000'
     const { results } = await env.DB.prepare(sql).bind(...binds).all<EventRow>()
     return json({ events: results.map(toEvent) })
@@ -252,8 +405,8 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (typeof parsed === 'string') return error(400, parsed)
     const newId = crypto.randomUUID()
     await env.DB.prepare(
-      'INSERT INTO events (id, date, time, type, title, detail, opponent, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(newId, parsed.date, parsed.time, parsed.type, parsed.title, parsed.detail, parsed.opponent, parsed.status, parsed.notes).run()
+      'INSERT INTO events (id, date, time, type, title, detail, opponent, status, notes, visibility, duration_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(newId, parsed.date, parsed.time, parsed.type, parsed.title, parsed.detail, parsed.opponent, parsed.status, parsed.notes, parsed.visibility, parsed.duration_min).run()
     return json({ event: toEvent({ id: newId, ...parsed }) }, 201)
   }
 

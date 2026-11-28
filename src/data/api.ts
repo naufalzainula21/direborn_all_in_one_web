@@ -61,10 +61,23 @@ export interface EventPatch {
   scoreThem?: number | null
   matchIds?: string[] | null
   notes?: string | null
+  date?: string
+  time?: string
+  type?: CalendarEvent['type']
+  title?: string
+  detail?: string
+  opponent?: string | null
+  visibility?: 'public' | 'team'
+  durationMin?: number | null
 }
 
 export function updateEvent(id: string, patch: EventPatch): Promise<{ event: CalendarEvent }> {
   return request(`/api/events/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) })
+}
+
+/** Secret Google Calendar subscribe link (admin only). */
+export function fetchFeedUrl(): Promise<{ url: string }> {
+  return request('/api/feed')
 }
 
 export function deleteEvent(id: string): Promise<{ ok: true }> {

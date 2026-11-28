@@ -2,6 +2,9 @@ export type EventType = 'tournament' | 'scrim' | 'practice' | 'other'
 
 export type BookingStatus = 'confirmed' | 'pending' | 'played'
 
+/** 'public' shows on the visitor pages; 'team' only on the admin's calendar. */
+export type Visibility = 'public' | 'team'
+
 export interface CalendarEvent {
   id: string
   date: string // YYYY-MM-DD
@@ -17,6 +20,9 @@ export interface CalendarEvent {
   scoreThem?: number
   /** Dota match IDs for Dotabuff/OpenDota links */
   matchIds?: string[]
+  visibility?: Visibility
+  /** Length in minutes; when missing, Bo format or 2 hours is assumed */
+  durationMin?: number
   /** 'official' = tournament match from public data (read-only) */
   source?: 'official'
   /** Links an official event to its series for the match popup */

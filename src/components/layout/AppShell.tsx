@@ -26,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <nav className="site-nav" aria-label="Sections">
-            {NAV.map((n) => (
+            {[...NAV, ...(admin ? [{ to: '/calendar', label: 'Calendar' }] : [])].map((n) => (
               <NavLink key={n.to} to={n.to} className={({ isActive }) => `site-nav__link${isActive ? ' is-active' : ''}`}>{n.label}</NavLink>
             ))}
           </nav>
@@ -34,7 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {admin ? (
               <>
                 <button type="button" className="btn btn--primary btn--sm" onClick={() => openAdd()}>
-                  <Icon name="plus" size={16} strokeWidth={2.4} /><span className="btn__label">Add to schedule</span>
+                  <Icon name="plus" size={16} strokeWidth={2.4} /><span className="btn__label">Add event</span>
                 </button>
                 <button type="button" className="site-ghost" onClick={logout}>Sign out</button>
               </>

@@ -1,17 +1,25 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, type NewEvent } from '../../data/api'
 import { useEvents } from '../../data/events'
-import type { BookingStatus, EventType } from '../../data/types'
+import type { BookingStatus, CalendarEvent, EventType, Visibility } from '../../data/types'
 import { todayISO } from '../../lib/format'
 
 const TYPES: { id: EventType; label: string; hint: string }[] = [
   { id: 'tournament', label: 'Match', hint: 'Official tournament match' },
-  { id: 'other', label: 'Team event', hint: 'Anything else visitors should see' },
+  { id: 'scrim', label: 'Scrim', hint: 'Practice match vs another team' },
+  { id: 'practice', label: 'Practice', hint: 'Team practice, VOD review, draft prep' },
+  { id: 'other', label: 'Team event', hint: 'Meeting, bootcamp, shoot, travel' },
 ]
+
+/** New events: official matches are public, everything else is team-only. */
+const defaultVisibility = (t: EventType): Visibility => (t === 'tournament' ? 'public' : 'team')
 
 const FORMATS = ['Bo1', 'Bo2', 'Bo3', 'Bo5']
 const PRACTICE_FOCUS = ['Team practice', 'VOD review', 'Draft prep', 'Pub games', 'Custom']
-const DURATIONS = ['', '1h', '2h', '3h', '4h']
+const DURATIONS: { label: string; min: number | null }[] = [
+  { label: 'Auto', min: null }, { label: '30m', min: 30 }, { label: '1h', min: 60 }, { label: '2h', min: 120 },
+  { label: '3h', min: 180 }, { label: '4h', min: 240 }, { label: 'All day', min: 600 },
+]
 
 interface FormState {
   type: EventType
@@ -26,7 +34,10 @@ interface FormState {
   focus: string
   customFocus: string
   sessionName: string
-  duration: string
+  duration: number | null
+  visibility: Visibility
+  /** The admin chose visibility by hand, so changing type won't reset it. */
+  visTouched: boolean
   notes: string
 }
 
@@ -43,9 +54,44 @@ const initial = (date: string): FormState => ({
   focus: 'Team practice',
   customFocus: '',
   sessionName: '',
-  duration: '',
+  duration: null,
+  visibility: 'public',
+  visTouched: false,
   notes: '',
 })
+
+/** Fill the form from a saved event, to edit it. */
+function fromEvent(e: CalendarEvent): FormState {
+  const f = { ...initial(e.date), type: e.type, date: e.date, notes: e.notes ?? '', duration: e.durationMin ?? null }
+  f.tbd = e.time === 'TBD'
+  if (!f.tbd) f.time = e.time
+  f.visibility = e.visibility ?? (e.type === 'tournament' || e.type === 'other' ? 'public' : 'team')
+  f.visTouched = true
+  const parts = e.detail.split(' · ')
+  const format = parts.find((x) => /^Bo\d$/.test(x))
+  if (format) f.format = format
+  switch (e.type) {
+    case 'tournament':
+      f.tournament = e.title
+      f.opponent = e.opponent ?? ''
+      f.stage = (parts[0] && parts[0] !== format ? parts[0] : '').replace(/\s*vs .*$/, '')
+      break
+    case 'scrim':
+      f.opponent = e.opponent ?? e.title.replace(/^Scrim vs /, '')
+      f.status = e.status === 'pending' ? 'pending' : 'confirmed'
+      break
+    case 'practice':
+      if (PRACTICE_FOCUS.includes(e.title) && e.title !== 'Custom') f.focus = e.title
+      else { f.focus = 'Custom'; f.customFocus = e.title }
+      break
+    case 'other':
+      f.sessionName = e.title
+      break
+  }
+  return f
+}
+
+const durLabel = (min: number | null) => DURATIONS.find((d) => d.min === min)?.label
 
 type Errors = Partial<Record<'tournament' | 'opponent' | 'customFocus' | 'sessionName' | 'date' | 'time', string>>
 
@@ -63,7 +109,8 @@ function validate(f: FormState): Errors {
 function toEvent(f: FormState): NewEvent {
   const time = f.tbd ? 'TBD' : f.time
   const notes = f.notes.trim() || undefined
-  const base = { date: f.date, time, type: f.type, notes }
+  const base = { date: f.date, time, type: f.type, notes, visibility: f.visibility, durationMin: f.duration ?? undefined }
+  const len = f.duration ? durLabel(f.duration) : ''
   switch (f.type) {
     case 'tournament': {
       const opp = f.opponent.trim()
@@ -76,15 +123,16 @@ function toEvent(f: FormState): NewEvent {
     }
     case 'practice': {
       const title = f.focus === 'Custom' ? f.customFocus.trim() : f.focus
-      return { ...base, title, detail: f.duration ? `${f.duration} session` : 'Practice' }
+      return { ...base, title, detail: len ? `${len} session` : 'Practice' }
     }
     case 'other':
-      return { ...base, title: f.sessionName.trim(), detail: f.duration ? `${f.duration} session` : 'Session' }
+      return { ...base, title: f.sessionName.trim(), detail: len ? `${len} session` : 'Session' }
   }
 }
 
 export function AddEventDialog() {
-  const { addDialog, closeAdd, add, source } = useEvents()
+  const { addDialog, closeAdd, add, update, source } = useEvents()
+  const editing = addDialog.editing
   const ref = useRef<HTMLDialogElement>(null)
   const uid = useId()
   const [form, setForm] = useState<FormState>(() => initial(todayISO(new Date())))
@@ -96,7 +144,11 @@ export function AddEventDialog() {
     const el = ref.current
     if (!el) return
     if (addDialog.open && !el.open) {
-      setForm({ ...initial(addDialog.date ?? todayISO(new Date())), ...(addDialog.type ? { type: addDialog.type } : {}) })
+      if (addDialog.editing) setForm(fromEvent(addDialog.editing))
+      else {
+        const type = addDialog.type ?? 'tournament'
+        setForm({ ...initial(addDialog.date ?? todayISO(new Date())), type, visibility: defaultVisibility(type) })
+      }
       setErrors({})
       setServerError('')
       el.showModal()
@@ -106,7 +158,12 @@ export function AddEventDialog() {
   }, [addDialog])
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
-    setForm((f) => ({ ...f, [key]: value }))
+    setForm((f) => {
+      const next = { ...f, [key]: value }
+      if (key === 'type' && !f.visTouched) next.visibility = defaultVisibility(value as EventType)
+      if (key === 'visibility') next.visTouched = true
+      return next
+    })
     if (key in errors) setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
@@ -118,7 +175,15 @@ export function AddEventDialog() {
     setSaving(true)
     setServerError('')
     try {
-      await add(toEvent(form))
+      const ev = toEvent(form)
+      if (editing) {
+        await update(editing.id, {
+          ...ev, opponent: ev.opponent ?? null, notes: ev.notes ?? null, durationMin: form.duration,
+          ...(ev.type === 'scrim' ? { status: ev.status } : {}),
+        })
+      } else {
+        await add(ev)
+      }
       closeAdd()
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -140,7 +205,7 @@ export function AddEventDialog() {
     <dialog ref={ref} className="sheet" aria-labelledby={id('title')} onClose={closeAdd} onCancel={closeAdd}>
       <form className="sheet__form" onSubmit={submit} noValidate>
         <header className="sheet__head">
-          <h2 id={id('title')} className="sheet__title">Add to schedule</h2>
+          <h2 id={id('title')} className="sheet__title">{editing ? 'Edit event' : 'Add to calendar'}</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={closeAdd}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -275,19 +340,26 @@ export function AddEventDialog() {
             </div>
           </div>
 
-          {(form.type === 'practice' || form.type === 'other') && (
-            <div className="field">
-              <span className="field__label" id={id('dur-label')}>Duration <span className="field__opt">optional</span></span>
-              <div className="segmented" role="radiogroup" aria-labelledby={id('dur-label')}>
-                {DURATIONS.map((d) => (
-                  <button key={d || 'none'} type="button" role="radio" aria-checked={form.duration === d}
-                    className={`segmented__btn${form.duration === d ? ' is-active' : ''}`} onClick={() => set('duration', d)}>
-                    {d || 'None'}
-                  </button>
-                ))}
-              </div>
+          <div className="field">
+            <span className="field__label" id={id('dur-label')}>How long <span className="field__opt">optional</span></span>
+            <div className="segmented" role="radiogroup" aria-labelledby={id('dur-label')}>
+              {DURATIONS.map((d) => (
+                <button key={d.label} type="button" role="radio" aria-checked={form.duration === d.min}
+                  className={`segmented__btn${form.duration === d.min ? ' is-active' : ''}`} onClick={() => set('duration', d.min)}>
+                  {d.label}
+                </button>
+              ))}
             </div>
-          )}
+            <span className="small muted">Auto: 1 hour per game for matches and scrims (Bo3 = 3h), otherwise 2 hours. Used for Google Calendar.</span>
+          </div>
+
+          <label className="switch-row">
+            <input type="checkbox" checked={form.visibility === 'public'} onChange={(e) => set('visibility', e.target.checked ? 'public' : 'team')} />
+            <span className="switch-row__text">
+              <span className="switch-row__title">Show on the public site</span>
+              <span className="small muted">{form.visibility === 'public' ? 'Visitors can see this on Home and Schedule.' : 'Only you and coach see this, on the team calendar.'}</span>
+            </span>
+          </label>
 
           <div className="field">
             <label className="field__label" htmlFor={id('notes')}>Notes <span className="field__opt">optional</span></label>
@@ -301,7 +373,7 @@ export function AddEventDialog() {
         <footer className="sheet__foot">
           <button type="button" className="ghost-btn" onClick={closeAdd}>Cancel</button>
           <button type="submit" className="btn btn--primary" disabled={saving || readOnly}>
-            {saving ? 'Saving…' : 'Save event'}
+            {saving ? 'Saving…' : editing ? 'Save changes' : 'Save event'}
           </button>
         </footer>
       </form>

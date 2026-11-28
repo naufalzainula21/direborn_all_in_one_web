@@ -7,6 +7,7 @@ import { AppShell } from './components/layout/AppShell'
 import { MatchDialog } from './components/tournaments/MatchDialog'
 import { EventsProvider } from './data/events'
 import { AuthProvider } from './lib/auth'
+import { Calendar } from './pages/Calendar'
 import { Circuit } from './pages/Circuit'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="/results" element={page(<Results now={now} />)} />
             <Route path="/schedule" element={page(<Schedule now={now} />)} />
             <Route path="/circuit" element={page(<Circuit now={now} />)} />
+            <Route path="/calendar" element={page(<Calendar now={now} />)} />
             <Route path="/login" element={<Login />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

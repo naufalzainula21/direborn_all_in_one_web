@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useAuth } from '../lib/auth'
 import { createEvent, deleteEvent, fetchEvents, updateEvent, type EventPatch, type NewEvent } from './api'
 import { buildOfficialSeries, officialEvents, type OfficialSeries } from './official'
 import type { Game } from './tournaments'
@@ -13,8 +14,10 @@ import type { CalendarEvent, EventType } from './types'
 export type EventSource = 'loading' | 'db' | 'offline'
 
 interface EventsState {
-  /** Team events from the database plus official matches, sorted by date. */
+  /** Public events from the database plus official matches, sorted by date. */
   events: CalendarEvent[]
+  /** Every event, team-only ones included (filled only when the admin is signed in). */
+  allEvents: CalendarEvent[]
   source: EventSource
   /** Official games with full scoreboards (OpenDota). */
   games: Game[]
@@ -24,7 +27,9 @@ interface EventsState {
   remove: (id: string) => Promise<void>
   update: (id: string, patch: EventPatch) => Promise<CalendarEvent>
   openAdd: (date?: string, type?: EventType) => void
-  addDialog: { open: boolean; date?: string; type?: EventType }
+  /** Open the add form filled in with an existing event, to change it. */
+  openEdit: (e: CalendarEvent) => void
+  addDialog: AddDialogState
   /** Record or edit a match result (admin) */
   openResult: (e: CalendarEvent) => void
   resultFor: CalendarEvent | null
@@ -40,6 +45,13 @@ interface EventsState {
   closeEvent: () => void
 }
 
+interface AddDialogState { open: boolean; date?: string; type?: EventType; editing?: CalendarEvent }
+
+/** Matches and team events are public unless marked otherwise; scrims and practice aren't. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const visibilityOf = (e: CalendarEvent) =>
+  e.visibility ?? (e.source === 'official' || e.type === 'tournament' || e.type === 'other' ? 'public' : 'team')
+
 const EventsContext = createContext<EventsState | null>(null)
 
 const sortEvents = (list: CalendarEvent[]) =>
@@ -49,7 +61,8 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   const [teamEvents, setTeamEvents] = useState<CalendarEvent[]>([])
   const [source, setSource] = useState<EventSource>('loading')
   const [games, setGames] = useState<Game[]>([])
-  const [addDialog, setAddDialog] = useState<{ open: boolean; date?: string; type?: EventType }>({ open: false })
+  const { admin } = useAuth()
+  const [addDialog, setAddDialog] = useState<AddDialogState>({ open: false })
   const [resultFor, setResultFor] = useState<CalendarEvent | null>(null)
   const [matchKey, setMatchKey] = useState<string | null>(null)
   const [eventDetail, setEventDetail] = useState<CalendarEvent | null>(null)
@@ -59,6 +72,11 @@ export function EventsProvider({ children }: { children: ReactNode }) {
     fetchEvents()
       .then(({ events }) => { if (!cancelled) { setTeamEvents(events); setSource('db') } })
       .catch(() => { if (!cancelled) setSource('offline') })
+    return () => { cancelled = true }
+  }, [admin]) // signing in loads the team-only events too
+
+  useEffect(() => {
+    let cancelled = false
     fetch('/data/direborn-games.json')
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((g: Game[]) => { if (!cancelled) setGames(g) })
@@ -67,10 +85,12 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const series = useMemo(() => buildOfficialSeries(games), [games])
-  // Only official matches and team events are public; older scrim/practice entries stay hidden.
+  const official = useMemo(() => officialEvents(series), [series])
+  const allEvents = useMemo(() => (admin ? sortEvents([...teamEvents, ...official]) : []), [admin, teamEvents, official])
+  // Visitor pages show public events only, even when the admin is signed in.
   const events = useMemo(
-    () => sortEvents([...teamEvents.filter((e) => e.type === 'tournament' || e.type === 'other'), ...officialEvents(series)]),
-    [teamEvents, series],
+    () => sortEvents([...teamEvents.filter((e) => visibilityOf(e) === 'public'), ...official]),
+    [teamEvents, official],
   )
 
   const add = useCallback(async (e: NewEvent) => {
@@ -93,6 +113,7 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const openAdd = useCallback((date?: string, type?: EventType) => setAddDialog({ open: true, date, type }), [])
+  const openEdit = useCallback((e: CalendarEvent) => { setEventDetail(null); setAddDialog({ open: true, editing: e }) }, [])
   const openResult = useCallback((e: CalendarEvent) => setResultFor(e), [])
   const closeResult = useCallback(() => setResultFor(null), [])
   const closeAdd = useCallback(() => setAddDialog({ open: false }), [])
@@ -105,8 +126,8 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   const closeEvent = useCallback(() => setEventDetail(null), [])
 
   const value = useMemo(
-    () => ({ events, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent }),
-    [events, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent],
+    () => ({ events, allEvents, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent }),
+    [events, allEvents, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent],
   )
   return <EventsContext.Provider value={value}>{children}</EventsContext.Provider>
 }
