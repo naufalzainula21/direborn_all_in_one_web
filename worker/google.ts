@@ -13,11 +13,15 @@
  *   the Google event's private extendedProperties, so nothing is lost either way.
  * - Conflicts: an app change that hasn't reached Google yet wins; otherwise the
  *   newest change wins.
+ * - Events created in Google Calendar come in as public "Team event"s; the
+ *   admin can switch one to team-only in the app.
  */
 import { type D1Database, type Env, type EventRow, minutesOf, TYPES, visibilityOf } from './shared'
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar'
 const PULL_FROM_DAYS = 60
+/** Marks events that were created in Google, not in the app. */
+const FROM_GOOGLE = 'Added in Google Calendar'
 const MAX_PULL_ITEMS = 2500
 
 export const googleConfigured = (env: Env) => !!(env.GOOGLE_SERVICE_ACCOUNT?.trim() && env.GOOGLE_CALENDAR_ID?.trim())
@@ -168,7 +172,7 @@ function fromGoogle(g: GoogleEvent, old: EventRow | null): RowFields | null {
     const m = /^Scrim vs\s+(.+)$/i.exec(summary)
     if (m) opponent = m[1]
   }
-  const detail = p.detail ?? old?.detail ?? (old ? '' : 'Added in Google Calendar')
+  const detail = p.detail ?? old?.detail ?? (old ? '' : FROM_GOOGLE)
   const base = { type, detail, duration_min: null as number | null }
   const auto = minutesOf(base)
   const duration_min = minutes && minutes !== auto && minutes >= 15 && minutes <= 1440 ? minutes : null
@@ -179,7 +183,8 @@ function fromGoogle(g: GoogleEvent, old: EventRow | null): RowFields | null {
     opponent: opponent ? opponent.slice(0, 60) : null,
     status: p.status ?? old?.status ?? null,
     notes: g.description ? plainText(g.description).slice(0, 500) || null : null,
-    visibility: p.visibility === 'public' || p.visibility === 'team' ? p.visibility : old?.visibility ?? 'team',
+    // Google-made events are public until the admin hides one (which writes visibility to Google).
+    visibility: p.visibility === 'public' || p.visibility === 'team' ? p.visibility : 'public',
     score_us: num(p.scoreUs, old?.score_us),
     score_them: num(p.scoreThem, old?.score_them),
     match_ids: p.matchIds ?? old?.match_ids ?? null,
@@ -317,6 +322,11 @@ export async function runSync(env: Env, db: D1Database): Promise<SyncResult> {
   if (!googleConfigured(env)) return { ok: false, pushed: 0, pulled: 0, error: 'Google Calendar isn’t connected yet.' }
   let pushed = 0
   try {
+    // Once: events pulled from Google before 28 Nov 2026 came in team-only; make them public.
+    if (!(await getState(db, 'migrated_google_public'))) {
+      await db.prepare('UPDATE events SET visibility = ? WHERE google_id IS NOT NULL AND detail = ? AND sync_pending = 0').bind('public', FROM_GOOGLE).run()
+      await setState(db, 'migrated_google_public', '1')
+    }
     const { results: dels } = await db.prepare('SELECT google_id FROM google_deletes LIMIT 50').all<{ google_id: string }>()
     for (const d of dels) await pushDelete(env, db, d.google_id)
     const { results: pending } = await db.prepare('SELECT id FROM events WHERE google_id IS NULL OR sync_pending = 1 ORDER BY date LIMIT 100').all<{ id: string }>()
@@ -338,6 +348,7 @@ export async function runSync(env: Env, db: D1Database): Promise<SyncResult> {
 
 export async function googleStatus(env: Env, db: D1Database) {
   const pending = await db.prepare('SELECT COUNT(*) AS n FROM events WHERE google_id IS NULL OR sync_pending = 1').first<{ n: number }>()
+  const linked = await db.prepare('SELECT COUNT(*) AS n FROM events WHERE google_id IS NOT NULL').first<{ n: number }>()
   return {
     configured: googleConfigured(env),
     calendarId: env.GOOGLE_CALENDAR_ID?.trim() || null,
@@ -345,5 +356,6 @@ export async function googleStatus(env: Env, db: D1Database) {
     lastSync: await getState(db, 'google_last_sync'),
     lastError: await getState(db, 'google_last_error'),
     pending: googleConfigured(env) ? pending?.n ?? 0 : 0,
+    linked: linked?.n ?? 0,
   }
 }

@@ -307,7 +307,7 @@ function GoogleCard({ now }: { now: Date }) {
       const r = await syncGoogle()
       setStatus(r.status)
       if (!r.ok) setError(r.error ?? 'Sync failed.')
-      if (r.pulled > 0 || r.pushed > 0) await reload()
+      await reload() // always refresh the list, so nothing from Google is missed
     } catch (err) { setError(err instanceof Error ? err.message : 'Sync failed.') }
     finally { setSyncing(false) }
   }, [reload])
@@ -315,10 +315,18 @@ function GoogleCard({ now }: { now: Date }) {
   // Opening the calendar brings in changes made in Google since the last sync.
   useEffect(() => {
     let cancelled = false
+    let timer = 0
     fetchGoogleStatus()
-      .then((st) => { if (cancelled) return; setStatus(st); if (st.configured) void sync() })
+      .then((st) => {
+        if (cancelled) return
+        setStatus(st)
+        if (!st.configured) return
+        void sync()
+        // Keep checking Google while the page is open and visible.
+        timer = window.setInterval(() => { if (document.visibilityState === 'visible') void sync() }, 2 * 60_000)
+      })
       .catch(() => { /* status unavailable */ })
-    return () => { cancelled = true }
+    return () => { cancelled = true; window.clearInterval(timer) }
   }, [sync])
 
   const problem = error || status?.lastError
@@ -344,6 +352,7 @@ function GoogleCard({ now }: { now: Date }) {
           <span className={`badge ${problem ? 'badge--loss' : 'badge--win'}`}>{syncing ? 'Syncing…' : problem ? 'Sync problem' : 'Connected'}</span>
           <span className="small muted">
             {status.lastSync ? `Last synced ${ago(status.lastSync, now)}` : 'Not synced yet'}
+            {` · ${status.linked} event${status.linked === 1 ? '' : 's'} linked with Google`}
             {status.pending > 0 && ` · ${status.pending} waiting to send`}
           </span>
           <button type="button" className="btn btn--outline btn--sm" disabled={syncing} onClick={() => void sync()}>Sync now</button>

@@ -87,6 +87,8 @@ export interface GoogleStatus {
   lastSync: string | null
   lastError: string | null
   pending: number
+  /** Events linked to a Google event */
+  linked: number
 }
 
 export function fetchGoogleStatus(): Promise<GoogleStatus> {
