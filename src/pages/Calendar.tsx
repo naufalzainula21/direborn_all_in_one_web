@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BackHome } from '../components/BackHome'
 import { Icon } from '../components/Icon'
-import { fetchFeedUrl } from '../data/api'
+import { fetchFeedUrl, fetchGoogleStatus, syncGoogle, type GoogleStatus } from '../data/api'
 import { useEvents, visibilityOf } from '../data/events'
 import type { CalendarEvent, EventType } from '../data/types'
 import { useAuth } from '../lib/auth'
@@ -153,7 +153,7 @@ function TeamCalendar({ now }: { now: Date }) {
         )}
       </div>
 
-      <GoogleCard />
+      <GoogleCard now={now} />
     </>
   )
 }
@@ -284,50 +284,106 @@ function ListView({ from, today, byDay, onOpen }: {
   )
 }
 
-/** Subscribe link for Google Calendar (or Apple / Outlook). */
-function GoogleCard() {
-  const [url, setUrl] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [copied, setCopied] = useState(false)
+const GOOGLE_LINK = 'https://calendar.google.com/calendar/u/0?cid=ZmFmOGJhNzg5YjEzMjAwOWYyOTZjYTI0OWVmN2ZmYmRhNDBlN2M4MmUxNWU4NjBkODVkMzVhMGJmZWUzYTg0Y0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t'
 
-  const load = async () => {
-    setBusy(true); setError('')
-    try { setUrl((await fetchFeedUrl()).url) } catch (err) { setError(err instanceof Error ? err.message : 'Could not get the link.') }
-    finally { setBusy(false) }
-  }
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(url); setCopied(true); window.setTimeout(() => setCopied(false), 2000) } catch { /* select the text instead */ }
-  }
-  const google = url ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(url.replace(/^https:/, 'webcal:'))}` : ''
+function ago(iso: string, now: Date): string {
+  const mins = Math.round((now.getTime() - new Date(iso).getTime()) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  const h = Math.round(mins / 60)
+  return h < 24 ? `${h} h ago` : new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })
+}
+
+/** Two-way Google Calendar sync: status, Sync now, and setup steps until it's connected. */
+function GoogleCard({ now }: { now: Date }) {
+  const { reload } = useEvents()
+  const [status, setStatus] = useState<GoogleStatus | null>(null)
+  const [syncing, setSyncing] = useState(false)
+  const [error, setError] = useState('')
+
+  const sync = useCallback(async () => {
+    setSyncing(true); setError('')
+    try {
+      const r = await syncGoogle()
+      setStatus(r.status)
+      if (!r.ok) setError(r.error ?? 'Sync failed.')
+      if (r.pulled > 0 || r.pushed > 0) await reload()
+    } catch (err) { setError(err instanceof Error ? err.message : 'Sync failed.') }
+    finally { setSyncing(false) }
+  }, [reload])
+
+  // Opening the calendar brings in changes made in Google since the last sync.
+  useEffect(() => {
+    let cancelled = false
+    fetchGoogleStatus()
+      .then((st) => { if (cancelled) return; setStatus(st); if (st.configured) void sync() })
+      .catch(() => { /* status unavailable */ })
+    return () => { cancelled = true }
+  }, [sync])
+
+  const problem = error || status?.lastError
 
   return (
     <section className="card gcal">
       <div className="gcal__head">
         <Icon name="calendar" size={22} />
         <div>
-          <h2 className="card__title">Show this in Google Calendar</h2>
-          <p className="muted small">Subscribe once and every event here appears in your Google Calendar, and updates when you change it here. Your coach can add the same link to theirs.</p>
+          <h2 className="card__title">Google Calendar</h2>
+          {status?.configured ? (
+            <p className="muted small">
+              Two-way sync is on. Changes here reach Google in seconds; changes in Google show here within 5 minutes, or right away when you open this page.
+            </p>
+          ) : (
+            <p className="muted small">Not connected yet. Once it is, this calendar and your Google calendar stay in step both ways.</p>
+          )}
         </div>
       </div>
-      {!url ? (
-        <button type="button" className="btn btn--primary" disabled={busy} onClick={load}>{busy ? 'Getting link…' : 'Get my calendar link'}</button>
-      ) : (
-        <>
-          <div className="gcal__link">
-            <input readOnly value={url} aria-label="Calendar link" onFocus={(e) => e.currentTarget.select()} />
-            <button type="button" className="btn btn--outline btn--sm" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
-          </div>
-          <a className="btn btn--primary" href={google} target="_blank" rel="noreferrer">Add to Google Calendar ↗</a>
-          <ol className="gcal__steps small">
-            <li>Tap <b>Add to Google Calendar</b> and confirm with <b>Add</b>. If that doesn’t open, go to Google Calendar on a computer, click <b>+</b> next to <b>Other calendars</b>, choose <b>From URL</b>, paste the link and click <b>Add calendar</b>.</li>
-            <li>It shows up as <b>Direborn team</b>. Google refreshes it by itself, usually every few hours, so new changes can take a while to appear.</li>
-            <li>On iPhone, the calendar appears once your Google account is in the iPhone Calendar app. You can also paste the link in Settings → Calendar → Accounts → Add Subscribed Calendar.</li>
-          </ol>
-          <p className="small muted">Keep this link private: anyone who has it can see the team calendar. Changing the admin password makes a new link and turns the old one off.</p>
-        </>
+
+      {status?.configured && (
+        <div className="gcal__status">
+          <span className={`badge ${problem ? 'badge--loss' : 'badge--win'}`}>{syncing ? 'Syncing…' : problem ? 'Sync problem' : 'Connected'}</span>
+          <span className="small muted">
+            {status.lastSync ? `Last synced ${ago(status.lastSync, now)}` : 'Not synced yet'}
+            {status.pending > 0 && ` · ${status.pending} waiting to send`}
+          </span>
+          <button type="button" className="btn btn--outline btn--sm" disabled={syncing} onClick={() => void sync()}>Sync now</button>
+          <a className="btn btn--outline btn--sm" href={GOOGLE_LINK} target="_blank" rel="noreferrer">Open Google Calendar ↗</a>
+        </div>
       )}
-      {error && <p className="field__error" role="alert">{error}</p>}
+      {status?.configured && problem && <p className="notice">{problem}</p>}
+
+      {status && !status.configured && (
+        <ol className="gcal__steps small">
+          <li>Create a Google service account and download its JSON key (steps are in the chat with Claude).</li>
+          <li>In Google Calendar, share the Direborn calendar with the service account’s email and choose <b>Make changes to events</b>.</li>
+          <li>In Cloudflare, add a secret named <code>GOOGLE_SERVICE_ACCOUNT</code> and paste the whole JSON key file as its value.</li>
+          <li>Come back here and refresh. Everything already in this calendar is copied to Google on the first sync.</li>
+        </ol>
+      )}
+
+      <FeedLink />
     </section>
+  )
+}
+
+/** Read-only subscribe link for Apple Calendar or Outlook. */
+function FeedLink() {
+  const [url, setUrl] = useState('')
+  const [copied, setCopied] = useState(false)
+  const load = async () => { try { setUrl((await fetchFeedUrl()).url) } catch { /* ignore */ } }
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); setCopied(true); window.setTimeout(() => setCopied(false), 2000) } catch { /* select instead */ }
+  }
+  return (
+    <details className="gcal__feed" onToggle={(e) => { if (e.currentTarget.open && !url) void load() }}>
+      <summary className="small">Link for Apple Calendar or Outlook (view only)</summary>
+      {url && (
+        <div className="gcal__link">
+          <input readOnly value={url} aria-label="Calendar link" onFocus={(e) => e.currentTarget.select()} />
+          <button type="button" className="btn btn--outline btn--sm" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+        </div>
+      )}
+      <p className="small muted">Don’t add this to Google as well, or every event shows twice. Anyone with the link can see the calendar.</p>
+    </details>
   )
 }

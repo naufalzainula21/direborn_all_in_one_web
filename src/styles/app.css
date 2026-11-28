@@ -1280,3 +1280,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--red); outline-o
   .cal-week__day { min-height: 0; }
 }
 .gcal a.btn { text-decoration: none; }
+.gcal__status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gcal__status .btn { text-decoration: none; }
+.gcal__feed { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.gcal__feed summary { cursor: pointer; color: var(--muted); }
+.gcal__feed[open] summary { margin-bottom: 8px; }
+.gcal__feed p { margin: 8px 0 0; }
+.gcal code { font-size: 12px; background: var(--page); padding: 1px 5px; border-radius: 4px; }
+.gcal .notice { margin: 0; width: 100%; }

@@ -23,6 +23,8 @@ interface EventsState {
   games: Game[]
   /** Official series, newest first. */
   series: OfficialSeries[]
+  /** Fetch events from the database again (after a Google sync). */
+  reload: () => Promise<void>
   add: (e: NewEvent) => Promise<CalendarEvent>
   remove: (id: string) => Promise<void>
   update: (id: string, patch: EventPatch) => Promise<CalendarEvent>
@@ -93,6 +95,11 @@ export function EventsProvider({ children }: { children: ReactNode }) {
     [teamEvents, official],
   )
 
+  const reload = useCallback(async () => {
+    const { events } = await fetchEvents()
+    setTeamEvents(events); setSource('db')
+  }, [])
+
   const add = useCallback(async (e: NewEvent) => {
     const { event } = await createEvent(e)
     setTeamEvents((list) => [...list, event])
@@ -126,8 +133,8 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   const closeEvent = useCallback(() => setEventDetail(null), [])
 
   const value = useMemo(
-    () => ({ events, allEvents, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent }),
-    [events, allEvents, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent],
+    () => ({ events, allEvents, reload, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent }),
+    [events, allEvents, reload, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent],
   )
   return <EventsContext.Provider value={value}>{children}</EventsContext.Provider>
 }

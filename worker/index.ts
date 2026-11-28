@@ -13,53 +13,19 @@
  * admin sees it). GET /api/calendar.ics?k=<feed key> serves every event as a
  * calendar feed that Google Calendar can subscribe to; GET /api/feed gives the
  * signed-in admin that link.
+ *
+ * Google Calendar two-way sync (google.ts): set GOOGLE_SERVICE_ACCOUNT (secret)
+ * and GOOGLE_CALENDAR_ID. GET /api/google shows its status, POST /api/google/sync
+ * syncs now, and a cron trigger syncs every 5 minutes.
  */
 
-// Minimal Cloudflare types so this file needs no extra packages.
-interface D1Result<T> { results: T[] }
-interface D1PreparedStatement {
-  bind(...values: unknown[]): D1PreparedStatement
-  all<T = unknown>(): Promise<D1Result<T>>
-  first<T = unknown>(): Promise<T | null>
-  run(): Promise<{ meta: { changes: number } }>
-}
-interface D1Database {
-  prepare(query: string): D1PreparedStatement
-}
-interface Fetcher { fetch(request: Request): Promise<Response> }
+import { type D1Database, type Env, type EventRow, minutesOf, visibilityOf } from './shared'
+import { googleStatus, pushDelete, pushRow, runSync, SYNC_MIGRATIONS, SYNC_SCHEMA } from './google'
 
-interface Env {
-  DB?: D1Database
-  ASSETS: Fetcher
-  TEAM_KEY?: string
-  ADMIN_ID?: string
-  ADMIN_PASSWORD?: string
-}
-
-const TYPES = ['tournament', 'scrim', 'practice', 'other'] as const
+import { TYPES } from './shared'
 const STATUSES = ['confirmed', 'pending', 'played'] as const
 const VISIBILITIES = ['public', 'team'] as const
 
-interface EventRow {
-  id: string
-  date: string
-  time: string
-  type: string
-  title: string
-  detail: string
-  opponent: string | null
-  status: string | null
-  notes: string | null
-  score_us?: number | null
-  score_them?: number | null
-  match_ids?: string | null
-  visibility?: string | null
-  duration_min?: number | null
-}
-
-/** Rows saved before visibility existed: matches and team events were public, scrims and practice weren't. */
-const visibilityOf = (r: Pick<EventRow, 'type' | 'visibility'>) =>
-  r.visibility === 'public' || r.visibility === 'team' ? r.visibility : r.type === 'tournament' || r.type === 'other' ? 'public' : 'team'
 const PUBLIC_SQL = "(visibility = 'public' OR (visibility IS NULL AND type IN ('tournament', 'other')))"
 
 const SCHEMA = [
@@ -91,8 +57,8 @@ let schemaReady: Promise<unknown> | null = null
 /** Create the table on first use, once per Worker instance. */
 function ensureSchema(db: D1Database) {
   schemaReady ??= (async () => {
-    for (const sql of SCHEMA) await db.prepare(sql).run()
-    for (const sql of MIGRATIONS) {
+    for (const sql of [...SCHEMA, ...SYNC_SCHEMA]) await db.prepare(sql).run()
+    for (const sql of [...MIGRATIONS, ...SYNC_MIGRATIONS]) {
       try { await db.prepare(sql).run() } catch { /* column already exists */ }
     }
   })().catch((err) => {
@@ -298,14 +264,6 @@ function fold(line: string): string {
 const icsUtc = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 const icsDay = (iso: string) => iso.replace(/-/g, '')
 
-/** Minutes an event lasts: its own duration, else from the Bo format, else 2 hours. */
-function minutesOf(r: EventRow): number {
-  if (r.duration_min) return r.duration_min
-  const bo = /\bBo(\d)\b/.exec(r.detail)
-  if (bo && (r.type === 'tournament' || r.type === 'scrim')) return Math.max(1, Number(bo[1])) * 60
-  return 120
-}
-
 const TYPE_NAME: Record<string, string> = { tournament: 'Match', scrim: 'Scrim', practice: 'Practice', other: 'Team event' }
 
 function toIcs(rows: EventRow[], host: string): string {
@@ -379,6 +337,16 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if (!env.DB) return error(503, 'Database not connected.')
   await ensureSchema(env.DB)
 
+  if (parts[1] === 'google' && parts.length <= 3) {
+    if (!(await authorized(request, env))) return error(401, 'Sign in as admin.')
+    if (parts[2] === 'sync' && request.method === 'POST') {
+      const result = await runSync(env, env.DB)
+      return json({ ...result, status: await googleStatus(env, env.DB) })
+    }
+    if (!parts[2] && request.method === 'GET') return json(await googleStatus(env, env.DB))
+    return error(404, 'Not found.')
+  }
+
   if (parts[1] !== 'events' || parts.length > 3) return error(404, 'Not found.')
   const id = parts[2]
 
@@ -407,6 +375,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     await env.DB.prepare(
       'INSERT INTO events (id, date, time, type, title, detail, opponent, status, notes, visibility, duration_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(newId, parsed.date, parsed.time, parsed.type, parsed.title, parsed.detail, parsed.opponent, parsed.status, parsed.notes, parsed.visibility, parsed.duration_min).run()
+    await pushRow(env, env.DB, newId) // to Google; on failure it's retried by the next sync
     return json({ event: toEvent({ id: newId, ...parsed }) }, 201)
   }
 
@@ -420,14 +389,17 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const { meta } = await env.DB.prepare(`UPDATE events SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
       .bind(...cols.map((c) => patch[c]), id).run()
     if (!meta.changes) return error(404, 'Event not found.')
+    await pushRow(env, env.DB, id)
     const row = await env.DB.prepare('SELECT * FROM events WHERE id = ?').bind(id).first<EventRow>()
     return json({ event: row ? toEvent(row) : null })
   }
 
   if (request.method === 'DELETE' && id) {
     if (!(await authorized(request, env))) return error(401, 'Sign in as admin to make changes.')
+    const gone = await env.DB.prepare('SELECT google_id FROM events WHERE id = ?').bind(id).first<{ google_id: string | null }>()
     const { meta } = await env.DB.prepare('DELETE FROM events WHERE id = ?').bind(id).run()
     if (!meta.changes) return error(404, 'Event not found.')
+    await pushDelete(env, env.DB, gone?.google_id)
     return json({ ok: true })
   }
 
@@ -446,5 +418,12 @@ export default {
       }
     }
     return env.ASSETS.fetch(request)
+  },
+
+  /** Cron trigger (wrangler.jsonc): pull changes made in Google Calendar. */
+  async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+    if (!env.DB) return
+    const db = env.DB
+    ctx.waitUntil(ensureSchema(db).then(() => runSync(env, db)).then((r) => { if (!r.ok && r.error) console.warn('Google sync:', r.error) }))
   },
 }

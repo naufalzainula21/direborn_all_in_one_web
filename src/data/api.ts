@@ -80,6 +80,24 @@ export function fetchFeedUrl(): Promise<{ url: string }> {
   return request('/api/feed')
 }
 
+export interface GoogleStatus {
+  configured: boolean
+  calendarId: string | null
+  serviceEmail: string | null
+  lastSync: string | null
+  lastError: string | null
+  pending: number
+}
+
+export function fetchGoogleStatus(): Promise<GoogleStatus> {
+  return request('/api/google')
+}
+
+/** Sync with Google Calendar now (both directions). */
+export function syncGoogle(): Promise<{ ok: boolean; pushed: number; pulled: number; error?: string; status: GoogleStatus }> {
+  return request('/api/google/sync', { method: 'POST' })
+}
+
 export function deleteEvent(id: string): Promise<{ ok: true }> {
   return request(`/api/events/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
