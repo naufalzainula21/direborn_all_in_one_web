@@ -1,68 +1,107 @@
 /**
- * Tournament calendar 2026–2028, from the community schedule by @xnick123
- * (dated 2026-11-29; planned dates are subject to change). Loaded once into the
- * tournaments table. Events that were already on the team calendar are left out:
- * DreamLeague Season 30, DreamLeague S31 qualifiers + main event, ESL One Munich
- * qualifiers + main event, DreamLeague Season 32. 1win Essence IV is postponed
- * with no new date, so it isn't added.
+ * The tournament list, exactly as in the community calendar by @xnick123
+ * (dated 2026-11-29; "planned dates are always subject to change").
  *
- * `tba: true` = exact dates not announced: the range covers the months given.
+ * On 1 Dec 2026 Naufal asked to empty the schedule and start over from this
+ * picture only. `resetToPicture` (runs once):
+ *   1. copies events and tournaments into backup tables (events_backup_20261201,
+ *      tournaments_backup_20261201), so the app's old data can still be recovered;
+ *   2. deletes every event and tournament except "EPL SEA Season 21" and its
+ *      matches, queueing the matching Google Calendar events for deletion;
+ *   3. adds the 39 tournaments below, not attended, except ones the admin had
+ *      already switched on under a matching name.
+ *
+ * `tba: true` = dates shown as "??" in the picture: the range covers the months given.
  */
 import type { D1Database } from './shared'
 
-export const SEED_KEY = 'seed_tournaments_2026_11_29'
-const SOURCE = 'Source: community tournament calendar by @xnick123 (29 Nov 2026). Planned dates are always subject to change.'
+const SOURCE = 'Source: tournament calendar by @xnick123 (29 Nov 2026). Planned dates are always subject to change.'
 
 interface Seed { name: string; start: string; end: string; tba?: boolean; note?: string }
 
-export const SEED: Seed[] = [
+export const PICTURE: Seed[] = [
   // 2026
   { name: 'BLAST SLAM IX', start: '2026-11-20', end: '2026-11-29' },
+  { name: 'DreamLeague Season 30', start: '2026-12-02', end: '2026-12-13' },
   { name: 'EPL Masters IV', start: '2026-12-08', end: '2026-12-28' },
+  { name: '1win Essence IV (postponed)', start: '2026-11-03', end: '2026-11-14', tba: true, note: 'Postponed. The original dates (3–14 Nov 2026) were dropped; new dates not announced.' },
   // 2027
+  { name: 'DreamLeague Season 31 Qualifiers', start: '2027-01-02', end: '2027-01-08' },
   { name: 'FISSURE Tournament #1', start: '2027-01-09', end: '2027-01-17' },
   { name: 'DreamLeague Division 2 Series 6', start: '2027-01-09', end: '2027-01-18' },
+  { name: 'DreamLeague Season 31', start: '2027-01-20', end: '2027-01-31' },
+  { name: 'ESL One Munich Qualifiers', start: '2027-01-30', end: '2027-02-07' },
   { name: 'FISSURE Tournament #2', start: '2027-02-05', end: '2027-02-14' },
   { name: 'BLAST SLAM X', start: '2027-02-16', end: '2027-02-28' },
   { name: 'PGL Wallachia Season 10', start: '2027-03-02', end: '2027-03-14' },
   { name: 'DreamLeague Season 32 Qualifiers', start: '2027-03-19', end: '2027-03-27' },
   { name: 'Clavision x DOTA PIT Season 3', start: '2027-03-21', end: '2027-03-28' },
+  { name: 'ESL One Munich', start: '2027-04-04', end: '2027-04-11' },
   { name: 'DreamLeague Division 2 Series 7', start: '2027-04-13', end: '2027-04-24' },
   { name: 'FISSURE Tournament #3', start: '2027-04-16', end: '2027-04-25' },
+  { name: 'DreamLeague Season 32', start: '2027-04-26', end: '2027-05-09' },
   { name: 'PGL Wallachia Season 11', start: '2027-05-11', end: '2027-05-23' },
   { name: 'BLAST SLAM XI', start: '2027-05-25', end: '2027-06-06' },
   { name: 'FISSURE Tournament #4', start: '2027-07-25', end: '2027-08-01' },
   { name: 'BLAST SLAM XII', start: '2027-09-17', end: '2027-09-26' },
-  { name: 'EPT Tier 2 Tournament #1 (2027)', start: '2027-09-01', end: '2027-10-31', tba: true, note: 'Expected September–October 2027.' },
   { name: 'PGL Wallachia Season 12', start: '2027-10-19', end: '2027-10-31' },
+  { name: 'EPT Tier 2 Tournament #1', start: '2027-09-01', end: '2027-10-31', tba: true, note: 'Dates not announced (September–October 2027).' },
   { name: 'FISSURE Tournament #5', start: '2027-11-03', end: '2027-11-14' },
+  { name: 'EPT Tier 2 Tournament #2', start: '2027-11-01', end: '2027-11-30', tba: true, note: 'Dates not announced (November 2027).' },
+  { name: 'EPT Tier 1 Tournament', start: '2027-11-01', end: '2027-12-31', tba: true, note: 'Dates not announced (November–December 2027).' },
   { name: 'Esports Nations Cup', start: '2027-11-07', end: '2027-12-05' },
-  { name: 'EPT Tier 2 Tournament #2 (2027)', start: '2027-11-01', end: '2027-11-30', tba: true, note: 'Expected November 2027.' },
-  { name: 'EPT Tier 1 Tournament (2027)', start: '2027-11-01', end: '2027-12-31', tba: true, note: 'Expected November–December 2027.' },
-  { name: 'BLAST SLAM XIII', start: '2027-12-07', end: '2027-12-19', note: 'Listed as a second “BLAST SLAM XII” in the source; most likely BLAST SLAM XIII.' },
-  { name: 'FISSURE Tournament #6', start: '2027-12-01', end: '2027-12-31', tba: true, note: 'Expected December 2027.' },
+  { name: 'BLAST SLAM XII', start: '2027-12-07', end: '2027-12-19', note: 'Listed as “BLAST SLAM XII” a second time in the source.' },
+  { name: 'FISSURE Tournament #6', start: '2027-12-01', end: '2027-12-31', tba: true, note: 'Dates not announced (December 2027).' },
   // 2028
-  { name: 'EPT Tier 2 Tournament #1 (2028)', start: '2028-01-01', end: '2028-01-31', tba: true, note: 'Expected January 2028.' },
-  { name: 'EPT Tier 1 Tournament #1 (2028)', start: '2028-01-01', end: '2028-02-29', tba: true, note: 'Expected January–February 2028.' },
-  { name: 'EPT Tier 2 Tournament #2 (2028)', start: '2028-02-01', end: '2028-02-29', tba: true, note: 'Expected February 2028.' },
+  { name: 'EPT Tier 2 Tournament #1', start: '2028-01-01', end: '2028-01-31', tba: true, note: 'Dates not announced (January 2028).' },
+  { name: 'EPT Tier 1 Tournament #1', start: '2028-01-01', end: '2028-02-29', tba: true, note: 'Dates not announced (January–February 2028).' },
+  { name: 'EPT Tier 2 Tournament #2', start: '2028-02-01', end: '2028-02-29', tba: true, note: 'Dates not announced (February 2028).' },
   { name: 'PGL Wallachia Season 13', start: '2028-03-01', end: '2028-03-12' },
-  { name: 'EPT Tier 1 Tournament #2 (2028)', start: '2028-03-01', end: '2028-04-30', tba: true, note: 'Expected March–April 2028.' },
-  { name: 'EPT Tier 1 Tournament #3 (2028)', start: '2028-04-01', end: '2028-05-31', tba: true, note: 'Expected April–May 2028.' },
+  { name: 'EPT Tier 1 Tournament #2', start: '2028-03-01', end: '2028-04-30', tba: true, note: 'Dates not announced (March–April 2028).' },
+  { name: 'EPT Tier 1 Tournament #3', start: '2028-04-01', end: '2028-05-31', tba: true, note: 'Dates not announced (April–May 2028).' },
   { name: 'PGL Wallachia Season 14', start: '2028-05-08', end: '2028-05-21' },
   { name: 'PGL Wallachia Season 15', start: '2028-10-17', end: '2028-10-29' },
-  { name: 'PGL Wallachia Season 16', start: '2028-11-07', end: '2028-11-19', note: 'Not confirmed yet (marked “?” in the source).' },
+  { name: 'PGL Wallachia Season 16 (?)', start: '2028-11-07', end: '2028-11-19', note: 'Not confirmed yet (marked “?” in the source).' },
 ]
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const RESET_KEY = 'reset_to_picture_2026_12_01'
+/** Kept through the reset (Naufal, 1 Dec 2026). */
+const KEEP = 'EPL SEA Season 21'
 
-/** Insert the list once. Safe to call repeatedly: ids are fixed and inserts are ignored if present. */
-export async function seedTournaments(db: D1Database, getState: (k: string) => Promise<string | null>, setState: (k: string, v: string) => Promise<void>) {
-  if (await getState(SEED_KEY)) return
-  for (const t of SEED) {
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+/** For matching names loosely: "Dreamleague Season 31 SEA Qualifiers" = "DreamLeague Season 31 Qualifiers". */
+const loose = (s: string) => s.toLowerCase().replace(/\bsea\b/g, '').replace(/[^a-z0-9]+/g, '')
+
+export async function resetToPicture(db: D1Database, getState: (k: string) => Promise<string | null>, setState: (k: string, v: string) => Promise<void>) {
+  if (await getState(RESET_KEY)) return
+
+  // 1. Backup of everything as it was.
+  await db.prepare('CREATE TABLE IF NOT EXISTS events_backup_20261201 AS SELECT * FROM events').run()
+  await db.prepare('CREATE TABLE IF NOT EXISTS tournaments_backup_20261201 AS SELECT * FROM tournaments').run()
+
+  // Remember which tournaments the admin had switched on, to carry that over by name.
+  const { results: attended } = await db.prepare(
+    "SELECT name FROM tournaments WHERE direborn_status IN ('planning', 'registered', 'playing') AND name != ?",
+  ).bind(KEEP).all<{ name: string }>()
+  const attendedNames = new Set(attended.map((t) => loose(t.name)))
+
+  // 2. Delete everything except the kept tournament and its matches; remove them from Google too.
+  const keepWhere = 'SELECT id FROM tournaments WHERE name = ?'
+  await db.prepare(`INSERT OR IGNORE INTO google_deletes (google_id)
+    SELECT google_id FROM events WHERE google_id IS NOT NULL AND (tournament_id IS NULL OR tournament_id NOT IN (${keepWhere}))`).bind(KEEP).run()
+  await db.prepare(`INSERT OR IGNORE INTO google_deletes (google_id)
+    SELECT google_id FROM tournaments WHERE google_id IS NOT NULL AND name != ?`).bind(KEEP).run()
+  await db.prepare(`DELETE FROM events WHERE tournament_id IS NULL OR tournament_id NOT IN (${keepWhere})`).bind(KEEP).run()
+  await db.prepare('DELETE FROM tournaments WHERE name != ?').bind(KEEP).run()
+
+  // 3. The picture's tournaments.
+  for (const t of PICTURE) {
+    const on = attendedNames.has(loose(t.name))
     await db.prepare(
-      `INSERT OR IGNORE INTO tournaments (id, name, start_date, end_date, notes, visibility, dates_tba, sync_pending)
-       VALUES (?, ?, ?, ?, ?, 'public', ?, 1)`,
-    ).bind(`seed-${slug(t.name)}`, t.name, t.start, t.end, [t.note, SOURCE].filter(Boolean).join('\n'), t.tba ? 1 : 0).run()
+      `INSERT OR IGNORE INTO tournaments (id, name, start_date, end_date, notes, visibility, dates_tba, direborn_status, sync_pending)
+       VALUES (?, ?, ?, ?, ?, 'public', ?, ?, 1)`,
+    ).bind(`pic-${t.start.slice(0, 4)}-${slug(t.name)}-${t.start}`, t.name, t.start, t.end,
+      [t.note, SOURCE].filter(Boolean).join('\n'), t.tba ? 1 : 0, on ? 'registered' : 'watching').run()
   }
-  await setState(SEED_KEY, '1')
+  await setState(RESET_KEY, '1')
 }

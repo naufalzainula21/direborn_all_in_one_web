@@ -17,7 +17,7 @@
  *   admin can switch one to team-only in the app.
  */
 import { type D1Database, type Env, type EventRow, minutesOf, OURS, type TournamentRow, TYPES, visibilityOf } from './shared'
-import { seedTournaments } from './seed'
+import { resetToPicture } from './seed'
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar'
 const PULL_FROM_DAYS = 60
@@ -234,7 +234,6 @@ export const SYNC_MIGRATIONS = [
 
 /** Load the 2026–2028 tournament list once (see seed.ts). */
 export async function runSeed(db: D1Database) {
-  await seedTournaments(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
   // Once (1 Dec 2026): give every tournament a Direborn status, and resend them to Google with the new titles.
   if (!(await getState(db, 'migrated_direborn_status'))) {
     await db.prepare(`UPDATE tournaments SET direborn_status = CASE
@@ -255,6 +254,8 @@ export async function runSeed(db: D1Database) {
     await db.prepare('UPDATE tournaments SET sync_pending = 1').run()
     await setState(db, 'no_emoji_titles_2026_12_01', '1')
   }
+  // Once (1 Dec 2026): empty the schedule and start over from the picture (see seed.ts).
+  await resetToPicture(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
 }
 
 async function getState(db: D1Database, key: string): Promise<string | null> {
@@ -479,7 +480,7 @@ export async function runSync(env: Env, db: D1Database): Promise<SyncResult> {
       }
       await setState(db, 'migrated_google_types', '1')
     }
-    const { results: dels } = await db.prepare('SELECT google_id FROM google_deletes LIMIT 50').all<{ google_id: string }>()
+    const { results: dels } = await db.prepare('SELECT google_id FROM google_deletes LIMIT 300').all<{ google_id: string }>()
     for (const d of dels) await pushDelete(env, db, d.google_id)
     await runSeed(db)
     const { results: tours } = await db.prepare('SELECT id FROM tournaments WHERE google_id IS NULL OR sync_pending = 1 ORDER BY start_date LIMIT 60').all<{ id: string }>()
