@@ -250,6 +250,11 @@ export async function runSeed(db: D1Database) {
     await db.prepare("UPDATE tournaments SET direborn_status = 'registered', sync_pending = 1 WHERE direborn_status = 'planning'").run()
     await setState(db, 'reset_attending_2026_12_01', '1')
   }
+  // Once (1 Dec 2026): titles no longer have emoji; resend every tournament to Google.
+  if (!(await getState(db, 'no_emoji_titles_2026_12_01'))) {
+    await db.prepare('UPDATE tournaments SET sync_pending = 1').run()
+    await setState(db, 'no_emoji_titles_2026_12_01', '1')
+  }
 }
 
 async function getState(db: D1Database, key: string): Promise<string | null> {
@@ -295,8 +300,8 @@ export async function pushRow(env: Env, db: D1Database, id: string): Promise<str
 const TBA_SUFFIX = ' (dates TBA)'
 /** Older titles carried this; it's stripped when reading Google back. */
 const SKIP_SUFFIX = ' (not attending)'
-const OURS_PREFIX = '🏆 Direborn · '
-const OTHER_PREFIX = '👀 '
+const OURS_PREFIX = 'Direborn · '
+const OTHER_PREFIX = ''
 
 /** Google title: tournaments Direborn attends stand out, the rest of the circuit is muted. */
 function tournamentSummary(t: TournamentRow): string {
@@ -306,7 +311,8 @@ function tournamentSummary(t: TournamentRow): string {
 
 /** Name back from a Google title, without our prefixes and suffixes. */
 const nameFromSummary = (s: string) =>
-  s.replace(/^🏆\s*Direborn\s*·\s*/, '').replace(/^(🏆|👀)\s*/, '').replace(SKIP_SUFFIX, '').replace(TBA_SUFFIX, '').trim()
+  // Older titles started with an emoji; strip those too.
+  s.replace(/^(🏆|👀)\s*/u, '').replace(/^Direborn\s*·\s*/, '').replace(SKIP_SUFFIX, '').replace(TBA_SUFFIX, '').trim()
 
 function tournamentToGoogle(t: TournamentRow) {
   const tba = !!t.dates_tba

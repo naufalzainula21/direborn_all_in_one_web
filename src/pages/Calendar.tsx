@@ -48,7 +48,7 @@ function TourRows({ list }: { list: Tournament[] }) {
       {list.map((t) => (
         <li key={t.id} className={`cal-tour-row${isOurs(t) ? ' is-ours' : ''}${t.datesTba ? ' is-tba' : ''}`}>
           <Link to={`/tournaments/${t.id}`} className="cal-tour-row__main">
-            <span className="cal-tour-row__name">{isOurs(t) ? '🏆 ' : ''}{t.name}</span>
+            <span className="cal-tour-row__name">{t.name}</span>
             <span className="small muted">{t.datesTba ? 'Dates not announced' : dateRange(t)}</span>
           </Link>
           <label className="attend-toggle">
@@ -251,7 +251,7 @@ function MonthGrid({ cursor, today, selected, byDay, tours, onPick }: {
                   return (
                     <span key={t.id} title={tourLabel(t)}
                       className={`cal-bar${isOurs(t) ? ' cal-bar--ours' : ''}${first ? ' is-start' : ''}${last ? ' is-end' : ''}${t.datesTba ? ' is-tba' : ''}`}>
-                      {first ? `${isOurs(t) ? '🏆 ' : ''}${tourLabel(t)}` : '\u00a0'}
+                      {first ? tourLabel(t) : '\u00a0'}
                     </span>
                   )
                 })}

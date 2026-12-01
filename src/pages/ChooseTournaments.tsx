@@ -71,7 +71,7 @@ export function ChooseTournaments({ now }: { now: Date }) {
         <div className="page-top">
           <Link to="/calendar" className="back-link"><Icon name="chevronLeft" size={16} />Team calendar</Link>
           <h1 className="page-h1">Choose tournaments</h1>
-          <p className="muted">Switch on the tournaments Direborn attends. They turn red on the team calendar, show on the public site, and appear in Google Calendar as “🏆 Direborn · …”.</p>
+          <p className="muted">Switch on the tournaments Direborn attends. They turn red on the team calendar, show on the public site, and appear in Google Calendar as “Direborn · …”.</p>
         </div>
         <button type="button" className="btn btn--outline" onClick={openNew}><Icon name="plus" size={16} strokeWidth={2.4} /><span>Add tournament</span></button>
       </div>
@@ -105,7 +105,7 @@ export function ChooseTournaments({ now }: { now: Date }) {
                         <span className="choose-switch__track" aria-hidden="true"><span className="choose-switch__thumb" /></span>
                       </label>
                       <Link to={`/tournaments/${t.id}`} className="choose-row__main">
-                        <span className="row__name">{on ? '🏆 ' : ''}{t.name}</span>
+                        <span className="row__name">{t.name}</span>
                         <span className="small muted">{dateRange(t)}{n ? ` · ${n} Direborn match${n === 1 ? '' : 'es'}` : ''}{past ? ' · finished' : ''}</span>
                       </Link>
                       <span className={`choose-row__state${on ? ' is-on' : ''}`}>{busy.has(t.id) ? 'Saving…' : on ? 'Attending' : ''}</span>
