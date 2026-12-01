@@ -1492,3 +1492,35 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--red); outline-o
   .page-actions { width: 100%; }
   .page-actions .btn { flex: 1; justify-content: center; }
 }
+
+/* Tournaments on the team calendar */
+.cal-filter--tour .cal-dot, .cal-dot--tour { background: var(--gold); }
+.cal-bar {
+  display: block; font-size: 11px; line-height: 1.3; padding: 2px 6px; margin: 0 -7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: #f3e3b6; color: var(--gold-ink); font-weight: 600;
+}
+.cal-bar.is-start { margin-left: 0; border-radius: 4px 0 0 4px; }
+.cal-bar.is-end { margin-right: 0; border-radius: 0 4px 4px 0; }
+.cal-bar.is-start.is-end { border-radius: 4px; }
+.cal-bar.is-tba { background: transparent; border: 1px dashed #d3b86a; margin: 0; border-radius: 4px; }
+.cal-cell.is-out .cal-bar { opacity: .55; }
+.cal-tours { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cal-tour-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: var(--radius); background: #f8f0dc; border: 1px solid #ead9ad; color: var(--text); text-decoration: none; }
+.cal-tour-row:hover { border-color: var(--gold); }
+.cal-tour-row.is-tba { background: transparent; border-style: dashed; }
+.cal-tour-row__main { display: flex; flex-direction: column; min-width: 0; }
+.cal-tour-row__name { font-weight: 600; font-size: 14px; }
+.cal-list .cal-tours { margin: 0; }
+
+/* Schedule: later tournaments */
+.tp-later { text-decoration: none; color: var(--text); }
+.tp-later__date { width: 170px; flex: none; font-size: 13px; color: var(--muted); }
+.tp-more { align-self: flex-start; }
+@media (max-width: 760px) {
+  .tp-later { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .tp-later__date { width: auto; }
+}
+/* Let the tournament name run across the following days of its bar */
+.cal-bar.is-start:not(.is-tba) { position: relative; z-index: 1; overflow: visible; text-overflow: clip; }
+.cal-bar.is-start.is-end:not(.is-tba) { overflow: hidden; text-overflow: ellipsis; }
+.cal-filter--tour .cal-dot, .cal-dot--tour { background: transparent; box-shadow: inset 0 0 0 2px var(--gold); }

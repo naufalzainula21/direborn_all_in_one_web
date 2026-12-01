@@ -16,7 +16,8 @@
  * - Events created in Google Calendar come in as public "Team event"s; the
  *   admin can switch one to team-only in the app.
  */
-import { type D1Database, type Env, type EventRow, minutesOf, TYPES, visibilityOf } from './shared'
+import { type D1Database, type Env, type EventRow, minutesOf, type TournamentRow, TYPES, visibilityOf } from './shared'
+import { seedTournaments } from './seed'
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar'
 const PULL_FROM_DAYS = 60
@@ -224,7 +225,15 @@ export const SYNC_MIGRATIONS = [
   'ALTER TABLE events ADD COLUMN google_id TEXT',
   'ALTER TABLE events ADD COLUMN google_updated TEXT',
   'ALTER TABLE events ADD COLUMN sync_pending INTEGER',
+  'ALTER TABLE tournaments ADD COLUMN dates_tba INTEGER',
+  'ALTER TABLE tournaments ADD COLUMN google_id TEXT',
+  'ALTER TABLE tournaments ADD COLUMN google_updated TEXT',
+  'ALTER TABLE tournaments ADD COLUMN sync_pending INTEGER',
 ]
+
+/** Load the 2026–2028 tournament list once (see seed.ts). */
+export const runSeed = (db: D1Database) =>
+  seedTournaments(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
 
 async function getState(db: D1Database, key: string): Promise<string | null> {
   const r = await db.prepare('SELECT value FROM sync_state WHERE key = ?').bind(key).first<{ value: string }>()
@@ -264,6 +273,72 @@ export async function pushRow(env: Env, db: D1Database, id: string): Promise<str
   }
 }
 
+// ---------- Tournaments ↔ Google: one all-day event spanning the tournament ----------
+
+const TBA_SUFFIX = ' (dates TBA)'
+
+function tournamentToGoogle(t: TournamentRow) {
+  const tba = !!t.dates_tba
+  const lastDay = tba ? t.start_date : t.end_date ?? t.start_date
+  return {
+    summary: `🏆 ${t.name}${tba ? TBA_SUFFIX : ''}`,
+    description: [t.format, t.prize && `Prize pool: ${t.prize}`, t.location, t.link, t.notes].filter(Boolean).join('\n'),
+    start: { date: t.start_date, dateTime: null },
+    end: { date: addDay(lastDay), dateTime: null },
+    colorId: '5',
+    transparency: 'transparent', // shows as "free", so it doesn't block the day
+    extendedProperties: { private: { kind: 'tournament', direbornTournamentId: t.id } },
+  }
+}
+
+/** Save one tournament to Google. Never throws; failures stay pending. */
+export async function pushTournament(env: Env, db: D1Database, id: string): Promise<string | null> {
+  if (!googleConfigured(env)) return null
+  const t = await db.prepare('SELECT * FROM tournaments WHERE id = ?').bind(id).first<TournamentRow>()
+  if (!t) return null
+  try {
+    const body = JSON.stringify(tournamentToGoogle(t))
+    let res: Response | null = null
+    if (t.google_id) {
+      res = await gfetch(env, `/${encodeURIComponent(t.google_id)}`, { method: 'PATCH', body })
+      if (res.status === 404 || res.status === 410) res = null
+    }
+    res ??= await gfetch(env, '', { method: 'POST', body })
+    if (!res.ok) throw await googleError(res)
+    const g = (await res.json()) as GoogleEvent
+    await db.prepare('UPDATE tournaments SET google_id = ?, google_updated = ?, sync_pending = 0 WHERE id = ?').bind(g.id, g.updated ?? null, id).run()
+    return null
+  } catch (err) {
+    await db.prepare('UPDATE tournaments SET sync_pending = 1 WHERE id = ?').bind(id).run()
+    const msg = err instanceof Error ? err.message : String(err)
+    await setState(db, 'google_last_error', msg)
+    return msg
+  }
+}
+
+/** A tournament edited or deleted in Google. */
+async function applyGoogleTournament(db: D1Database, g: GoogleEvent, id: string): Promise<boolean> {
+  const old = await db.prepare('SELECT * FROM tournaments WHERE id = ? OR google_id = ?').bind(id, g.id).first<TournamentRow>()
+  if (!old || old.sync_pending) return false
+  if (g.status === 'cancelled') {
+    await db.prepare('UPDATE events SET tournament_id = NULL WHERE tournament_id = ?').bind(old.id).run()
+    await db.prepare('DELETE FROM tournaments WHERE id = ?').bind(old.id).run()
+    return true
+  }
+  if (old.google_updated && g.updated && g.updated <= old.google_updated) return false
+  if (!g.start?.date) return false
+  const tba = (g.summary ?? '').endsWith(TBA_SUFFIX)
+  const name = (g.summary ?? '').replace(/^🏆\s*/, '').replace(TBA_SUFFIX, '').trim().slice(0, 100) || old.name
+  const start = g.start.date
+  const end = g.end?.date ? addDay(g.end.date, -1) : start
+  // A TBA tournament is pushed as one day; keep its month range unless it was given real dates.
+  const keepRange = tba && !!old.dates_tba && start === old.start_date && end === start
+  await db.prepare('UPDATE tournaments SET name = ?, start_date = ?, end_date = ?, dates_tba = ?, google_id = ?, google_updated = ? WHERE id = ?')
+    .bind(name, start, keepRange ? old.end_date : end, tba ? 1 : 0, g.id, g.updated ?? null, old.id).run()
+  if (name !== old.name) await db.prepare('UPDATE events SET title = ?, sync_pending = 1 WHERE tournament_id = ?').bind(name, old.id).run()
+  return true
+}
+
 /** Remove an event from Google. On failure it's queued and retried. */
 export async function pushDelete(env: Env, db: D1Database, googleId: string | null | undefined): Promise<void> {
   if (!googleId || !googleConfigured(env)) return
@@ -280,6 +355,13 @@ export async function pushDelete(env: Env, db: D1Database, googleId: string | nu
 // ---------- Google → app ----------
 
 async function applyGoogle(db: D1Database, g: GoogleEvent): Promise<boolean> {
+  const priv = g.extendedProperties?.private
+  if (priv?.kind === 'tournament' && priv.direbornTournamentId) return applyGoogleTournament(db, g, priv.direbornTournamentId)
+  if (!priv) {
+    // Cancelled copies carry no properties: it may be one of our tournaments.
+    const t = await db.prepare('SELECT id FROM tournaments WHERE google_id = ?').bind(g.id).first<{ id: string }>()
+    if (t) return applyGoogleTournament(db, g, t.id)
+  }
   const appId = g.extendedProperties?.private?.direbornId
   let old = await db.prepare('SELECT * FROM events WHERE google_id = ?').bind(g.id).first<EventRow>()
   if (!old && appId) {
@@ -361,6 +443,13 @@ export async function runSync(env: Env, db: D1Database): Promise<SyncResult> {
     }
     const { results: dels } = await db.prepare('SELECT google_id FROM google_deletes LIMIT 50').all<{ google_id: string }>()
     for (const d of dels) await pushDelete(env, db, d.google_id)
+    await runSeed(db)
+    const { results: tours } = await db.prepare('SELECT id FROM tournaments WHERE google_id IS NULL OR sync_pending = 1 ORDER BY start_date LIMIT 60').all<{ id: string }>()
+    for (const t of tours) {
+      const err = await pushTournament(env, db, t.id)
+      if (err) throw new Error(err)
+      pushed++
+    }
     const { results: pending } = await db.prepare('SELECT id FROM events WHERE google_id IS NULL OR sync_pending = 1 ORDER BY date LIMIT 100').all<{ id: string }>()
     for (const r of pending) {
       const err = await pushRow(env, db, r.id)

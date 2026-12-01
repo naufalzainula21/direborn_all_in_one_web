@@ -63,6 +63,11 @@ export interface TournamentRow {
   notes: string | null
   placement: string | null
   visibility: string
+  /** 1 = exact dates not announced; the range covers the expected months */
+  dates_tba?: number | null
+  google_id?: string | null
+  google_updated?: string | null
+  sync_pending?: number | null
 }
 
 export const TYPES = ['tournament', 'scrim', 'practice', 'other'] as const

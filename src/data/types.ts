@@ -84,5 +84,7 @@ export interface Tournament {
   notes?: string
   /** Final placing once it's over, e.g. "Champions", "3rd–4th" */
   placement?: string
+  /** Exact dates not announced; startDate–endDate covers the expected months */
+  datesTba?: boolean
   visibility: Visibility
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BackHome } from '../components/BackHome'
 import { Icon } from '../components/Icon'
@@ -24,11 +25,13 @@ export function Schedule({ now }: { now: Date }) {
   const { events, series, openEvent, openAdd, source } = useEvents()
   const { tournaments, openNew } = useTournamentStore()
   const nowISO = todayISO(now)
-  // Current and upcoming tournaments, plus ones that ended in the last 2 weeks.
-  const shownTours = tournaments
-    .filter((t) => (t.endDate ?? t.startDate) >= addDays(nowISO, -14))
-    .sort((a, b) => a.startDate.localeCompare(b.startDate))
-  const pastTours = tournaments.filter((t) => !shownTours.includes(t)).slice(0, 8)
+  const [allLater, setAllLater] = useState(false)
+  const byStart = [...tournaments].sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name))
+  // Cards: on now, ended in the last 2 weeks, or starting within 45 days (dated ones).
+  const shownTours = byStart.filter((t) => (t.endDate ?? t.startDate) >= addDays(nowISO, -14) && t.startDate <= addDays(nowISO, 45) && !t.datesTba)
+  // Everything later goes in a compact list.
+  const laterTours = byStart.filter((t) => !shownTours.includes(t) && (t.endDate ?? t.startDate) >= nowISO)
+  const pastTours = byStart.filter((t) => (t.endDate ?? t.startDate) < addDays(nowISO, -14)).reverse().slice(0, 8)
   const today = todayISO(now)
   const list = upcomingEvents(events, series, now)
   const next = list[0]
@@ -104,6 +107,27 @@ export function Schedule({ now }: { now: Date }) {
               )
             })}
           </div>
+        </section>
+      )}
+
+      {laterTours.length > 0 && (
+        <section className="section">
+          <h2 className="section__label">Later tournaments</h2>
+          <ul className="rows rows--boxed">
+            {(allLater ? laterTours : laterTours.slice(0, 6)).map((t) => (
+              <li key={t.id}>
+                <Link to={`/tournaments/${t.id}`} className="row row--tight tp-later">
+                  <span className="tp-later__date">{dateRange(t)}</span>
+                  <span className="row__name">{t.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {laterTours.length > 6 && (
+            <button type="button" className="btn btn--outline btn--sm tp-more" onClick={() => setAllLater((v) => !v)}>
+              {allLater ? 'Show fewer' : `Show all ${laterTours.length} tournaments`}
+            </button>
+          )}
         </section>
       )}
 

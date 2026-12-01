@@ -72,9 +72,15 @@ export function statusOf(t: Tournament, now: Date): TourStatus {
 export const STATUS_LABEL: Record<TourStatus, string> = { upcoming: 'Upcoming', live: 'On now', finished: 'Finished' }
 
 /** "2–14 Dec 2026", "28 Nov – 3 Dec 2026", "5 Jan 2027" */
-export function dateRange(t: Pick<Tournament, 'startDate' | 'endDate'>): string {
+export function dateRange(t: Pick<Tournament, 'startDate' | 'endDate' | 'datesTba'>): string {
   const p = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d) }
   const a = p(t.startDate)
+  if (t.datesTba) {
+    const b = p(t.endDate ?? t.startDate)
+    const mon = (x: Date) => x.toLocaleDateString('en-GB', { month: 'short' })
+    const months = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? mon(a) : `${mon(a)}–${mon(b)}`
+    return `${months} ${b.getFullYear()} · dates TBA`
+  }
   if (!t.endDate || t.endDate === t.startDate) return a.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   const b = p(t.endDate)
   if (a.getFullYear() !== b.getFullYear()) return `${a.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} – ${b.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`

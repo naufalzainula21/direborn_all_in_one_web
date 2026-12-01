@@ -20,7 +20,7 @@
  */
 
 import { type D1Database, type Env, type EventRow, minutesOf, type TournamentRow, visibilityOf } from './shared'
-import { googleStatus, pushDelete, pushRow, runSync, SYNC_MIGRATIONS, SYNC_SCHEMA } from './google'
+import { googleStatus, pushDelete, pushRow, pushTournament, runSeed, runSync, SYNC_MIGRATIONS, SYNC_SCHEMA } from './google'
 
 import { TYPES } from './shared'
 const STATUSES = ['confirmed', 'pending', 'played'] as const
@@ -76,6 +76,7 @@ function ensureSchema(db: D1Database) {
     for (const sql of [...MIGRATIONS, ...SYNC_MIGRATIONS]) {
       try { await db.prepare(sql).run() } catch { /* column already exists */ }
     }
+    await runSeed(db)
   })().catch((err) => {
     schemaReady = null
     throw err
@@ -121,6 +122,7 @@ function toTournament(t: TournamentRow) {
     ...(t.link ? { link: t.link } : {}),
     ...(t.notes ? { notes: t.notes } : {}),
     ...(t.placement ? { placement: t.placement } : {}),
+    ...(t.dates_tba ? { datesTba: true } : {}),
     visibility: t.visibility === 'team' ? 'team' : 'public',
   }
 }
@@ -509,6 +511,7 @@ function parseTournament(b: Record<string, unknown>, partial: boolean): Partial<
     if (b.visibility !== 'public' && b.visibility !== 'team') return 'Visibility must be public or team.'
     out.visibility = b.visibility
   }
+  if ('datesTba' in b) out.dates_tba = b.datesTba ? 1 : 0
   if (out.start_date && out.end_date && out.end_date < out.start_date) return 'End date is before the start date.'
   return out
 }
@@ -582,9 +585,10 @@ async function handleTournaments(request: Request, env: Env, db: D1Database, id:
       visibility: 'public', ...fields,
     } as TournamentRow
     await db.prepare(
-      'INSERT INTO tournaments (id, name, start_date, end_date, format, prize, location, link, notes, placement, visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(t.id, t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility).run()
+      'INSERT INTO tournaments (id, name, start_date, end_date, format, prize, location, link, notes, placement, visibility, dates_tba) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(t.id, t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0).run()
     await insertMatches(env, db, t, matches)
+    await pushTournament(env, db, t.id)
     return json({ tournament: toTournament(t) }, 201)
   }
 
@@ -600,8 +604,9 @@ async function handleTournaments(request: Request, env: Env, db: D1Database, id:
     const t = { ...old, ...fields } as TournamentRow
     if (t.end_date && t.end_date < t.start_date) return error(400, 'End date is before the start date.')
     await db.prepare(
-      'UPDATE tournaments SET name = ?, start_date = ?, end_date = ?, format = ?, prize = ?, location = ?, link = ?, notes = ?, placement = ?, visibility = ? WHERE id = ?',
-    ).bind(t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, id).run()
+      'UPDATE tournaments SET name = ?, start_date = ?, end_date = ?, format = ?, prize = ?, location = ?, link = ?, notes = ?, placement = ?, visibility = ?, dates_tba = ? WHERE id = ?',
+    ).bind(t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0, id).run()
+    await pushTournament(env, db, id)
     // Renaming or hiding the tournament carries over to its matches.
     if (t.name !== old.name || t.visibility !== old.visibility) {
       const { results } = await db.prepare('SELECT id FROM events WHERE tournament_id = ?').bind(id).all<{ id: string }>()
@@ -622,6 +627,7 @@ async function handleTournaments(request: Request, env: Env, db: D1Database, id:
       await db.prepare('UPDATE events SET tournament_id = NULL WHERE tournament_id = ?').bind(id).run()
     }
     await db.prepare('DELETE FROM tournaments WHERE id = ?').bind(id).run()
+    await pushDelete(env, db, old.google_id)
     return json({ ok: true })
   }
   return error(405, 'Method not allowed.')

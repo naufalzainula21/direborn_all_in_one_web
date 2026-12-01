@@ -5,9 +5,10 @@ import { Icon } from '../components/Icon'
 import { fetchFeedUrl, fetchGoogleStatus, syncGoogle, type GoogleStatus } from '../data/api'
 import { useEvents, visibilityOf } from '../data/events'
 import { useTournamentStore } from '../data/tournamentStore'
-import type { CalendarEvent, EventType } from '../data/types'
+import type { CalendarEvent, EventType, Tournament } from '../data/types'
 import { useAuth } from '../lib/auth'
 import { addDays, mondayOf, parseDay, toISODate, todayISO } from '../lib/format'
+import { dateRange } from '../lib/tournaments'
 
 type View = 'month' | 'week' | 'list'
 
@@ -18,6 +19,39 @@ const TYPES: { id: EventType; label: string }[] = [
   { id: 'other', label: 'Team event' },
 ]
 const TYPE_LABEL = Object.fromEntries(TYPES.map((t) => [t.id, t.label])) as Record<EventType, string>
+type TourMap = Map<string, Tournament[]>
+
+/** Tournaments by day: every day of a dated one; TBA ones only on their first day. */
+function tournamentsByDay(list: Tournament[]): TourMap {
+  const m: TourMap = new Map()
+  for (const t of list) {
+    const last = t.datesTba ? t.startDate : t.endDate ?? t.startDate
+    for (let d = t.startDate, n = 0; d <= last && n < 120; d = addDays(d, 1), n++) m.set(d, [...(m.get(d) ?? []), t])
+  }
+  return m
+}
+
+const tourLabel = (t: Tournament) => (t.datesTba ? `${t.name} (dates TBA)` : t.name)
+
+function TourRows({ list }: { list: Tournament[] }) {
+  if (!list.length) return null
+  return (
+    <ul className="cal-tours">
+      {list.map((t) => (
+        <li key={t.id}>
+          <Link to={`/tournaments/${t.id}`} className={`cal-tour-row${t.datesTba ? ' is-tba' : ''}`}>
+            <span aria-hidden="true">🏆</span>
+            <span className="cal-tour-row__main">
+              <span className="cal-tour-row__name">{t.name}</span>
+              <span className="small muted">{t.datesTba ? 'Dates not announced' : dateRange(t)}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 /** Minutes an event lasts, the same rule the Google feed uses. */
@@ -72,7 +106,9 @@ export function Calendar({ now }: { now: Date }) {
 
 function TeamCalendar({ now }: { now: Date }) {
   const { allEvents, openAdd, openEvent, source } = useEvents()
-  const { openNew } = useTournamentStore()
+  const { openNew, tournaments } = useTournamentStore()
+  const [showTours, setShowTours] = useState(true)
+  const tours = useMemo(() => (showTours ? tournamentsByDay(tournaments) : new Map<string, Tournament[]>()), [tournaments, showTours])
   const today = todayISO(now)
   const [view, setView] = useState<View>('month')
   const [cursor, setCursor] = useState(today) // any day inside the shown month / week
@@ -145,17 +181,20 @@ function TeamCalendar({ now }: { now: Date }) {
             <span className="cal-dot" aria-hidden="true" />{t.label}
           </button>
         ))}
+        <button type="button" aria-pressed={showTours} className={`cal-filter cal-filter--tour${showTours ? '' : ' is-off'}`} onClick={() => setShowTours((v) => !v)}>
+          <span className="cal-dot" aria-hidden="true" />Tournaments
+        </button>
       </div>
 
       <div className={`cal-layout${view === 'month' ? '' : ' cal-layout--single'}`}>
         <div className="cal-main">
-          {view === 'month' && <MonthGrid cursor={cursor} today={today} selected={selected} byDay={byDay} onPick={pick} />}
-          {view === 'week' && <WeekView start={weekStart} today={today} byDay={byDay} onOpen={openEvent} onAdd={(d) => openAdd(d, 'scrim')} />}
-          {view === 'list' && <ListView from={cursor} today={today} byDay={byDay} onOpen={openEvent} />}
+          {view === 'month' && <MonthGrid cursor={cursor} today={today} selected={selected} byDay={byDay} tours={tours} onPick={pick} />}
+          {view === 'week' && <WeekView start={weekStart} today={today} byDay={byDay} tours={tours} onOpen={openEvent} onAdd={(d) => openAdd(d, 'scrim')} />}
+          {view === 'list' && <ListView from={cursor} today={today} byDay={byDay} tours={tours} onOpen={openEvent} />}
         </div>
         {view === 'month' && (
           <aside className="cal-side card">
-            <DayPanel day={selected} today={today} events={byDay.get(selected) ?? []} onOpen={openEvent} onAdd={() => openAdd(selected, 'scrim')} />
+            <DayPanel day={selected} today={today} events={byDay.get(selected) ?? []} tours={tours.get(selected) ?? []} onOpen={openEvent} onAdd={() => openAdd(selected, 'scrim')} />
           </aside>
         )}
       </div>
@@ -165,8 +204,8 @@ function TeamCalendar({ now }: { now: Date }) {
   )
 }
 
-function MonthGrid({ cursor, today, selected, byDay, onPick }: {
-  cursor: string; today: string; selected: string; byDay: Map<string, CalendarEvent[]>; onPick: (iso: string) => void
+function MonthGrid({ cursor, today, selected, byDay, tours, onPick }: {
+  cursor: string; today: string; selected: string; byDay: Map<string, CalendarEvent[]>; tours: TourMap; onPick: (iso: string) => void
 }) {
   const first = `${cursor.slice(0, 7)}-01`
   const last = addDays(addMonths(first, 1), -1)
@@ -182,6 +221,7 @@ function MonthGrid({ cursor, today, selected, byDay, onPick }: {
       <div className="cal-month__grid">
         {days.map((d) => {
           const list = byDay.get(d) ?? []
+          const dayTours = tours.get(d) ?? []
           const out = !d.startsWith(month)
           const cls = ['cal-cell', out && 'is-out', d === today && 'is-today', d === selected && 'is-selected'].filter(Boolean).join(' ')
           return (
@@ -189,6 +229,17 @@ function MonthGrid({ cursor, today, selected, byDay, onPick }: {
               aria-label={`${longDay(d)}${list.length ? `, ${list.length} event${list.length > 1 ? 's' : ''}` : ''}`}>
               <span className="cal-cell__num">{parseDay(d).getDate()}</span>
               <span className="cal-cell__chips">
+                {dayTours.slice(0, 2).map((t) => {
+                  const first = d === t.startDate || parseDay(d).getDay() === 1 // name on the first day and each Monday
+                  const last = d === (t.datesTba ? t.startDate : t.endDate ?? t.startDate)
+                  return (
+                    <span key={t.id} title={tourLabel(t)}
+                      className={`cal-bar${first ? ' is-start' : ''}${last ? ' is-end' : ''}${t.datesTba ? ' is-tba' : ''}`}>
+                      {first ? tourLabel(t) : '\u00a0'}
+                    </span>
+                  )
+                })}
+                {dayTours.length > 2 && <span className="cal-chip cal-chip--more">+{dayTours.length - 2} tournaments</span>}
                 {list.slice(0, 3).map((e) => (
                   <span key={e.id} className={`cal-chip cal-chip--${e.type}`}>
                     {e.time !== 'TBD' && <b>{e.time}</b>} {nameOf(e)}
@@ -196,9 +247,10 @@ function MonthGrid({ cursor, today, selected, byDay, onPick }: {
                 ))}
                 {list.length > 3 && <span className="cal-chip cal-chip--more">+{list.length - 3} more</span>}
               </span>
-              {list.length > 0 && (
+              {(list.length > 0 || dayTours.length > 0) && (
                 <span className="cal-cell__dots" aria-hidden="true">
-                  {list.slice(0, 4).map((e) => <span key={e.id} className={`cal-dot cal-dot--${e.type}`} />)}
+                  {dayTours.length > 0 && <span className="cal-dot cal-dot--tour" />}
+                  {list.slice(0, 3).map((e) => <span key={e.id} className={`cal-dot cal-dot--${e.type}`} />)}
                 </span>
               )}
             </button>
@@ -228,8 +280,8 @@ function EventRow({ e, onOpen }: { e: CalendarEvent; onOpen: (e: CalendarEvent) 
   )
 }
 
-function DayPanel({ day, today, events, onOpen, onAdd }: {
-  day: string; today: string; events: CalendarEvent[]; onOpen: (e: CalendarEvent) => void; onAdd: () => void
+function DayPanel({ day, today, events, tours, onOpen, onAdd }: {
+  day: string; today: string; events: CalendarEvent[]; tours: Tournament[]; onOpen: (e: CalendarEvent) => void; onAdd: () => void
 }) {
   return (
     <div className="cal-day">
@@ -240,17 +292,18 @@ function DayPanel({ day, today, events, onOpen, onAdd }: {
         </div>
         <button type="button" className="btn btn--outline btn--sm" onClick={onAdd}><Icon name="plus" size={14} strokeWidth={2.4} /><span>Add</span></button>
       </div>
+      <TourRows list={tours} />
       {events.length ? (
         <ul className="cal-events">{events.map((e) => <EventRow key={e.id} e={e} onOpen={onOpen} />)}</ul>
       ) : (
-        <p className="muted small cal-empty">Nothing on this day.</p>
+        <p className="muted small cal-empty">{tours.length ? 'No team events on this day.' : 'Nothing on this day.'}</p>
       )}
     </div>
   )
 }
 
-function WeekView({ start, today, byDay, onOpen, onAdd }: {
-  start: string; today: string; byDay: Map<string, CalendarEvent[]>; onOpen: (e: CalendarEvent) => void; onAdd: (d: string) => void
+function WeekView({ start, today, byDay, tours, onOpen, onAdd }: {
+  start: string; today: string; byDay: Map<string, CalendarEvent[]>; tours: TourMap; onOpen: (e: CalendarEvent) => void; onAdd: (d: string) => void
 }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
   return (
@@ -264,8 +317,9 @@ function WeekView({ start, today, byDay, onOpen, onAdd }: {
                 <span className="cal-week__num">{parseDay(d).getDate()}</span></span>
               <button type="button" className="icon-btn" aria-label={`Add on ${longDay(d)}`} onClick={() => onAdd(d)}><Icon name="plus" size={16} /></button>
             </header>
+            <TourRows list={tours.get(d) ?? []} />
             {list.length ? <ul className="cal-events">{list.map((e) => <EventRow key={e.id} e={e} onOpen={onOpen} />)}</ul>
-              : <p className="muted small cal-empty">Free</p>}
+              : !(tours.get(d) ?? []).length && <p className="muted small cal-empty">Free</p>}
           </section>
         )
       })}
@@ -273,18 +327,21 @@ function WeekView({ start, today, byDay, onOpen, onAdd }: {
   )
 }
 
-function ListView({ from, today, byDay, onOpen }: {
-  from: string; today: string; byDay: Map<string, CalendarEvent[]>; onOpen: (e: CalendarEvent) => void
+function ListView({ from, today, byDay, tours, onOpen }: {
+  from: string; today: string; byDay: Map<string, CalendarEvent[]>; tours: TourMap; onOpen: (e: CalendarEvent) => void
 }) {
+  // A tournament is listed on the day it starts (or on the first day shown, if already running).
+  const startsOn = (d: string) => (tours.get(d) ?? []).filter((t) => t.startDate === d || d === from)
   const days: string[] = []
-  for (let i = 0; i < 60; i++) { const d = addDays(from, i); if (byDay.has(d)) days.push(d) }
+  for (let i = 0; i < 60; i++) { const d = addDays(from, i); if (byDay.has(d) || startsOn(d).length) days.push(d) }
   if (!days.length) return <div className="card"><p className="muted">Nothing scheduled in the next 60 days.</p></div>
   return (
     <div className="cal-list">
       {days.map((d) => (
         <section key={d} className="cal-list__day">
           <h3 className={`cal-list__label${d === today ? ' is-today' : ''}`}>{d === today ? `Today · ${longDay(d)}` : longDay(d)}</h3>
-          <ul className="cal-events card">{byDay.get(d)!.map((e) => <EventRow key={e.id} e={e} onOpen={onOpen} />)}</ul>
+          <TourRows list={startsOn(d)} />
+          {byDay.has(d) && <ul className="cal-events card">{byDay.get(d)!.map((e) => <EventRow key={e.id} e={e} onOpen={onOpen} />)}</ul>}
         </section>
       ))}
     </div>
