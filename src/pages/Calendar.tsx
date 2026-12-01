@@ -151,7 +151,11 @@ function TeamCalendar({ now }: { now: Date }) {
     .filter((t) => (isOurs(t) ? tourFilter.ours : tourFilter.others))
     // Direborn's first, so they're never hidden behind "+n more".
     .sort((a, b) => Number(isOurs(b)) - Number(isOurs(a))), [tournaments, tourFilter])
-  const tours = useMemo(() => tournamentsByDay(shownTours), [shownTours])
+  /** Draw tournament bars inside the calendar (off: the calendar is only Direborn's matches, scrims and practice). */
+  const [barsOn, setBarsOn] = useState(() => { try { return localStorage.getItem('cal-tournament-bars') === '1' } catch { return false } })
+  const flipBars = (on: boolean) => { setBarsOn(on); try { localStorage.setItem('cal-tournament-bars', on ? '1' : '0') } catch { /* private mode */ } }
+  const allTours = useMemo(() => tournamentsByDay(shownTours), [shownTours])
+  const tours = barsOn ? allTours : new Map<string, Tournament[]>()
   const flip = (k: keyof typeof tourFilter) => setTourFilter((f) => ({ ...f, [k]: !f[k] }))
   const today = todayISO(now)
   const [view, setView] = useState<View>('month')
@@ -177,6 +181,12 @@ function TeamCalendar({ now }: { now: Date }) {
   const pick = (iso: string) => { setSelected(iso); setCursor(iso) }
 
   const weekStart = mondayOf(cursor)
+  // Tournaments overlapping the shown month, Direborn's first.
+  const monthStart = `${cursor.slice(0, 7)}-01`
+  const monthEnd = addDays(addMonths(monthStart, 1), -1)
+  const monthTours = shownTours
+    .filter((t) => t.startDate <= monthEnd && (t.datesTba ? t.startDate : t.endDate ?? t.startDate) >= monthStart)
+    .sort((a, b) => Number(isOurs(b)) - Number(isOurs(a)) || a.startDate.localeCompare(b.startDate))
   const title =
     view === 'month' ? monthLabel(cursor)
       : view === 'week' ? `${parseDay(weekStart).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} – ${parseDay(addDays(weekStart, 6)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
@@ -231,11 +241,17 @@ function TeamCalendar({ now }: { now: Date }) {
             <span className="cal-dot" aria-hidden="true" />{label}
           </button>
         ))}
+        <label className="mini-switch cal-bars-toggle">
+          <input type="checkbox" role="switch" checked={barsOn} onChange={(e) => flipBars(e.target.checked)} />
+          <span className="mini-switch__track" aria-hidden="true"><span className="mini-switch__thumb" /></span>
+          <span className="mini-switch__label">Show tournaments on calendar</span>
+        </label>
       </div>
 
       <div className={`cal-layout${view === 'month' ? '' : ' cal-layout--single'}`}>
         <div className="cal-main">
-          {view === 'month' && <MonthGrid cursor={cursor} today={today} selected={selected} byDay={byDay} tourList={shownTours} onPick={pick} />}
+          {view === 'month' && !barsOn && <TourBand title={`Tournaments in ${monthLabel(cursor)}`} list={monthTours} />}
+          {view === 'month' && <MonthGrid cursor={cursor} today={today} selected={selected} byDay={byDay} tourList={barsOn ? shownTours : []} onPick={pick} />}
           {view === 'week' && <WeekView start={weekStart} today={today} byDay={byDay} tourList={shownTours} onOpen={openEvent} onAdd={(d) => openAdd(d, 'scrim')} />}
           {view === 'list' && <ListView from={cursor} today={today} byDay={byDay} tours={tours} onOpen={openEvent} />}
         </div>
@@ -359,6 +375,26 @@ function DayPanel({ day, today, events, tours, onOpen, onAdd }: {
   )
 }
 
+/** Tournaments as readable cards above the calendar (week and month). */
+function TourBand({ title, list }: { title: string; list: Tournament[] }) {
+  if (!list.length) return null
+  return (
+    <section className="cal-weektours card" aria-label={title}>
+      <h3 className="cal-weektours__title">{title}</h3>
+      <ul className="cal-weektours__list">
+        {list.map((t) => (
+          <li key={t.id}>
+            <Link to={`/tournaments/${t.id}`} className={`cal-weektour${isOurs(t) ? ' is-ours' : ''}${t.datesTba ? ' is-tba' : ''}`}>
+              <span className="cal-weektour__name">{t.name}</span>
+              <span className="cal-weektour__date">{dateRange(t)}{isOurs(t) ? ' · Attending' : ''}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function WeekView({ start, today, byDay, tourList, onOpen, onAdd }: {
   start: string; today: string; byDay: Map<string, CalendarEvent[]>; tourList: Tournament[]; onOpen: (e: CalendarEvent) => void; onAdd: (d: string) => void
 }) {
@@ -366,21 +402,7 @@ function WeekView({ start, today, byDay, tourList, onOpen, onAdd }: {
   const segs = weekSegments(start, tourList)
   return (
     <>
-      {segs.length > 0 && (
-        <section className="cal-weektours card" aria-label="Tournaments this week">
-          <h3 className="cal-weektours__title">Tournaments this week</h3>
-          <ul className="cal-weektours__list">
-            {segs.map(({ t }) => (
-              <li key={t.id}>
-                <Link to={`/tournaments/${t.id}`} className={`cal-weektour${isOurs(t) ? ' is-ours' : ''}${t.datesTba ? ' is-tba' : ''}`}>
-                  <span className="cal-weektour__name">{t.name}</span>
-                  <span className="cal-weektour__date">{t.datesTba ? 'Dates TBA' : dateRange(t)}{isOurs(t) ? ' · Attending' : ''}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <TourBand title="Tournaments this week" list={segs.map((g) => g.t)} />
       <div className="cal-week">
         {days.map((d) => {
           const list = byDay.get(d) ?? []

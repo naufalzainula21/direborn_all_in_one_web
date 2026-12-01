@@ -1707,3 +1707,6 @@ th.ttable__prize { text-align: right; }
   .cal-span.is-tba { border-width: 0; background: #e6d29b; }
   .cal-span__text { display: none; }
 }
+.cal-bars-toggle { margin-left: auto; padding: 0 4px; color: var(--text); }
+.cal-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (max-width: 760px) { .cal-bars-toggle { margin-left: 0; width: 100%; } }
