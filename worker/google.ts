@@ -243,6 +243,14 @@ export async function runSeed(db: D1Database) {
     await db.prepare('UPDATE tournaments SET sync_pending = 1').run()
     await setState(db, 'migrated_direborn_status', '1')
   }
+  // Once (1 Dec 2026, Naufal): every tournament from December 2026 on is "not attending" for now,
+  // except EPL ones. Only tournaments still on Watching are changed.
+  if (!(await getState(db, 'marked_not_attending_2026_12'))) {
+    await db.prepare(`UPDATE tournaments SET direborn_status = 'not_attending', sync_pending = 1
+      WHERE start_date >= '2026-12-01' AND COALESCE(direborn_status, 'watching') = 'watching' AND name NOT LIKE '%EPL%'
+      AND NOT EXISTS (SELECT 1 FROM events e WHERE e.tournament_id = tournaments.id)`).run()
+    await setState(db, 'marked_not_attending_2026_12', '1')
+  }
 }
 
 async function getState(db: D1Database, key: string): Promise<string | null> {
