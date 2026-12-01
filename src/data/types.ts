@@ -23,6 +23,8 @@ export interface CalendarEvent {
   visibility?: Visibility
   /** Length in minutes; when missing, Bo format or 2 hours is assumed */
   durationMin?: number
+  /** Tournament this match was added under */
+  tournamentId?: string
   /** 'official' = tournament match from public data (read-only) */
   source?: 'official'
   /** Links an official event to its series for the match popup */
@@ -66,4 +68,21 @@ export interface NextMatch {
   tournament: string
   format: string
   start: string // ISO date-time with offset
+}
+
+/** A tournament Direborn plays in; its matches are 'tournament' events. */
+export interface Tournament {
+  id: string
+  name: string
+  startDate: string
+  endDate?: string
+  /** e.g. "Groups Bo2, playoffs Bo3, grand final Bo5" */
+  format?: string
+  prize?: string
+  location?: string
+  link?: string
+  notes?: string
+  /** Final placing once it's over, e.g. "Champions", "3rd–4th" */
+  placement?: string
+  visibility: Visibility
 }

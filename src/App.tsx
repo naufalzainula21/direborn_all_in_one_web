@@ -3,9 +3,11 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AddEventDialog } from './components/events/AddEventDialog'
 import { EventDialog } from './components/events/EventDialog'
 import { ResultDialog } from './components/events/ResultDialog'
+import { TournamentDialog } from './components/events/TournamentDialog'
 import { AppShell } from './components/layout/AppShell'
 import { MatchDialog } from './components/tournaments/MatchDialog'
 import { EventsProvider } from './data/events'
+import { TournamentsProvider } from './data/tournamentStore'
 import { AuthProvider } from './lib/auth'
 import { Calendar } from './pages/Calendar'
 import { Circuit } from './pages/Circuit'
@@ -13,6 +15,7 @@ import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { Results } from './pages/Results'
 import { Schedule } from './pages/Schedule'
+import { TournamentPage } from './pages/TournamentPage'
 
 export default function App() {
   const [now, setNow] = useState(() => new Date())
@@ -28,12 +31,14 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <EventsProvider>
+         <TournamentsProvider>
           <Routes>
             <Route path="/" element={page(<Home now={now} />)} />
             <Route path="/results" element={page(<Results now={now} />)} />
             <Route path="/schedule" element={page(<Schedule now={now} />)} />
             <Route path="/circuit" element={page(<Circuit now={now} />)} />
             <Route path="/calendar" element={page(<Calendar now={now} />)} />
+            <Route path="/tournaments/:id" element={page(<TournamentPage now={now} />)} />
             <Route path="/login" element={<Login />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -41,6 +46,8 @@ export default function App() {
           <MatchDialog />
           <EventDialog />
           <ResultDialog />
+          <TournamentDialog />
+         </TournamentsProvider>
         </EventsProvider>
       </AuthProvider>
     </BrowserRouter>

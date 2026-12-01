@@ -1,4 +1,4 @@
-import type { CalendarEvent } from './types'
+import type { CalendarEvent, Tournament } from './types'
 
 /** Fields the app sends when creating an event. */
 export type NewEvent = Omit<CalendarEvent, 'id'>
@@ -102,4 +102,28 @@ export function syncGoogle(): Promise<{ ok: boolean; pushed: number; pulled: num
 
 export function deleteEvent(id: string): Promise<{ ok: true }> {
   return request(`/api/events/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+// ---------- Tournaments ----------
+
+export interface MatchInput { date: string; time: string; stage: string; opponent: string; format: string }
+export type TournamentInput = Omit<Tournament, 'id'> & { matches?: MatchInput[] }
+/** For edits: null clears the last day. */
+export type TournamentPatch = Partial<Omit<TournamentInput, 'endDate'>> & { endDate?: string | null }
+
+export function fetchTournaments(): Promise<{ tournaments: Tournament[] }> {
+  return request('/api/tournaments')
+}
+
+export function createTournament(t: TournamentInput): Promise<{ tournament: Tournament }> {
+  return request('/api/tournaments', { method: 'POST', body: JSON.stringify(t) })
+}
+
+/** Change the tournament's info; `matches` are new matches to add to it. */
+export function updateTournament(id: string, t: TournamentPatch): Promise<{ tournament: Tournament }> {
+  return request(`/api/tournaments/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(t) })
+}
+
+export function deleteTournament(id: string, withMatches: boolean): Promise<{ ok: boolean }> {
+  return request(`/api/tournaments/${encodeURIComponent(id)}${withMatches ? '?matches=1' : ''}`, { method: 'DELETE' })
 }

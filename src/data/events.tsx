@@ -28,7 +28,8 @@ interface EventsState {
   add: (e: NewEvent) => Promise<CalendarEvent>
   remove: (id: string) => Promise<void>
   update: (id: string, patch: EventPatch) => Promise<CalendarEvent>
-  openAdd: (date?: string, type?: EventType) => void
+  /** preset: add a match to this tournament */
+  openAdd: (date?: string, type?: EventType, preset?: AddPreset) => void
   /** Open the add form filled in with an existing event, to change it. */
   openEdit: (e: CalendarEvent) => void
   addDialog: AddDialogState
@@ -47,7 +48,8 @@ interface EventsState {
   closeEvent: () => void
 }
 
-interface AddDialogState { open: boolean; date?: string; type?: EventType; editing?: CalendarEvent }
+export interface AddPreset { tournament: string; tournamentId: string }
+interface AddDialogState { open: boolean; date?: string; type?: EventType; editing?: CalendarEvent; preset?: AddPreset }
 
 /** Matches and team events are public unless marked otherwise; scrims and practice aren't. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -119,7 +121,7 @@ export function EventsProvider({ children }: { children: ReactNode }) {
     return event
   }, [])
 
-  const openAdd = useCallback((date?: string, type?: EventType) => setAddDialog({ open: true, date, type }), [])
+  const openAdd = useCallback((date?: string, type?: EventType, preset?: AddPreset) => setAddDialog({ open: true, date, type, preset }), [])
   const openEdit = useCallback((e: CalendarEvent) => { setEventDetail(null); setAddDialog({ open: true, editing: e }) }, [])
   const openResult = useCallback((e: CalendarEvent) => setResultFor(e), [])
   const closeResult = useCallback(() => setResultFor(null), [])

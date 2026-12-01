@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useEvents } from '../../data/events'
+import { useTournamentStore } from '../../data/tournamentStore'
+import { tournamentOf } from '../../lib/tournaments'
 import { useAuth } from '../../lib/auth'
 import { countdown, parseDay } from '../../lib/format'
 import type { EventType } from '../../data/types'
@@ -11,6 +14,7 @@ const TYPE_LABEL: Record<EventType, string> = { tournament: 'Match', scrim: 'Scr
 /** Details for an event the admin added. Visitors read; the admin can add a result or delete. */
 export function EventDialog() {
   const { eventDetail: e, closeEvent, remove, source, openAdd, openEdit, openResult } = useEvents()
+  const { tournaments } = useTournamentStore()
   const { admin } = useAuth()
   const canEdit = source === 'db' && admin
   const ref = useRef<HTMLDialogElement>(null)
@@ -31,6 +35,7 @@ export function EventDialog() {
     finally { setBusy(false) }
   }
 
+  const tour = e ? tournamentOf(e, tournaments) : undefined
   const start = e && e.time !== 'TBD' ? `${e.date}T${e.time}:00+07:00` : null
   const facts: [string, string][] = e ? [
     ['Type', TYPE_LABEL[e.type]],
@@ -69,6 +74,11 @@ export function EventDialog() {
             <dl className="facts">
               {facts.map(([k, v]) => <div key={k} className="facts__item"><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
+            {tour && (
+              <Link to={`/tournaments/${tour.id}`} className="btn btn--outline btn--sm ev-tour-link" onClick={closeEvent}>
+                Full {tour.name} schedule →
+              </Link>
+            )}
             {e.matchIds && e.matchIds.length > 0 && (
               <div className="series__games">
                 {e.matchIds.map((id, i) => (

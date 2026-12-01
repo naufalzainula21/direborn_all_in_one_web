@@ -47,7 +47,22 @@ export interface EventRow {
   /** Google's "updated" time when we last wrote or read it; older copies are ignored */
   google_updated?: string | null
   /** 1 = changed in the app but not yet saved to Google */
-  sync_pending?: number | null
+  sync_pending?: number | null  /** Tournament this match belongs to (set when added from the tournament form) */
+  tournament_id?: string | null
+}
+
+export interface TournamentRow {
+  id: string
+  name: string
+  start_date: string
+  end_date: string | null
+  format: string | null
+  prize: string | null
+  location: string | null
+  link: string | null
+  notes: string | null
+  placement: string | null
+  visibility: string
 }
 
 export const TYPES = ['tournament', 'scrim', 'practice', 'other'] as const

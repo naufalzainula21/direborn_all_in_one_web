@@ -4,6 +4,7 @@ import { BackHome } from '../components/BackHome'
 import { Icon } from '../components/Icon'
 import { fetchFeedUrl, fetchGoogleStatus, syncGoogle, type GoogleStatus } from '../data/api'
 import { useEvents, visibilityOf } from '../data/events'
+import { useTournamentStore } from '../data/tournamentStore'
 import type { CalendarEvent, EventType } from '../data/types'
 import { useAuth } from '../lib/auth'
 import { addDays, mondayOf, parseDay, toISODate, todayISO } from '../lib/format'
@@ -71,6 +72,7 @@ export function Calendar({ now }: { now: Date }) {
 
 function TeamCalendar({ now }: { now: Date }) {
   const { allEvents, openAdd, openEvent, source } = useEvents()
+  const { openNew } = useTournamentStore()
   const today = todayISO(now)
   const [view, setView] = useState<View>('month')
   const [cursor, setCursor] = useState(today) // any day inside the shown month / week
@@ -108,9 +110,14 @@ function TeamCalendar({ now }: { now: Date }) {
           <h1 className="page-h1">Team calendar</h1>
           <p className="muted">Only you and coach can see this. All times in WIB (UTC+7).</p>
         </div>
-        <button type="button" className="btn btn--primary" onClick={() => openAdd(selected, 'scrim')}>
-          <Icon name="plus" size={16} strokeWidth={2.4} /><span>Add event</span>
-        </button>
+        <div className="page-actions">
+          <button type="button" className="btn btn--outline" onClick={openNew}>
+            <Icon name="plus" size={16} strokeWidth={2.4} /><span>Add tournament</span>
+          </button>
+          <button type="button" className="btn btn--primary" onClick={() => openAdd(selected, 'scrim')}>
+            <Icon name="plus" size={16} strokeWidth={2.4} /><span>Add event</span>
+          </button>
+        </div>
       </div>
       {source === 'offline' && <p className="notice">The calendar database can’t be reached right now, so team events aren’t showing.</p>}
 

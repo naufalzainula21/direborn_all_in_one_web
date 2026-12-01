@@ -2,21 +2,33 @@ import { Link } from 'react-router-dom'
 import { BackHome } from '../components/BackHome'
 import { Icon } from '../components/Icon'
 import { useEvents } from '../data/events'
+import { useTournamentStore } from '../data/tournamentStore'
+import { dateRange, matchesFor, nextMatch, STATUS_LABEL, statusOf } from '../lib/tournaments'
 import { CONFIDENCE_LABEL } from '../data/upcoming'
 import type { CalendarEvent } from '../data/types'
 import { upcomingEvents } from '../lib/board'
 import { direbornPath } from '../lib/circuit'
-import { countdown, parseDay, todayISO } from '../lib/format'
+import { addDays, countdown, parseDay, todayISO } from '../lib/format'
 import { startISO } from '../lib/schedule'
 
-const nameOf = (e: CalendarEvent) => (e.type === 'tournament' && e.opponent ? `vs ${e.opponent}` : e.title)
-const subOf = (e: CalendarEvent) => (e.type === 'tournament' ? [e.title, e.detail.replace(/^vs [^·]+· /, '')].filter(Boolean).join(' · ') : e.detail || 'Team event')
+const nameOf = (e: CalendarEvent) => (e.type === 'tournament' ? `vs ${e.opponent || 'TBD'}` : e.title)
+/** Tournament · stage · Bo, without repeating the opponent. */
+const subOf = (e: CalendarEvent) => (e.type === 'tournament'
+  ? [e.title, ...e.detail.split(' · ').map((x) => x.replace(/\s*\bvs\b.*$/i, '').trim())].filter(Boolean).join(' · ')
+  : e.detail || 'Team event')
 /** WIB is UTC+7; Singapore time is one hour ahead. */
 const sgt = (time: string) => { const [h, m] = time.split(':').map(Number); return `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}` }
 
 /** Upcoming official matches and team events. */
 export function Schedule({ now }: { now: Date }) {
   const { events, series, openEvent, openAdd, source } = useEvents()
+  const { tournaments, openNew } = useTournamentStore()
+  const nowISO = todayISO(now)
+  // Current and upcoming tournaments, plus ones that ended in the last 2 weeks.
+  const shownTours = tournaments
+    .filter((t) => (t.endDate ?? t.startDate) >= addDays(nowISO, -14))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))
+  const pastTours = tournaments.filter((t) => !shownTours.includes(t)).slice(0, 8)
   const today = todayISO(now)
   const list = upcomingEvents(events, series, now)
   const next = list[0]
@@ -31,9 +43,14 @@ export function Schedule({ now }: { now: Date }) {
           <h1 className="page-h1">Schedule</h1>
           <p className="muted">Upcoming official matches. All times in WIB (UTC+7).</p>
         </div>
-        <button type="button" className="btn btn--primary staff-only" onClick={() => openAdd(today, 'tournament')}>
-          <Icon name="plus" size={16} strokeWidth={2.4} /><span>Add match</span>
-        </button>
+        <div className="page-actions staff-only">
+          <button type="button" className="btn btn--outline" onClick={() => openAdd(today, 'tournament')}>
+            <Icon name="plus" size={16} strokeWidth={2.4} /><span>Add match</span>
+          </button>
+          <button type="button" className="btn btn--primary" onClick={openNew}>
+            <Icon name="plus" size={16} strokeWidth={2.4} /><span>Add tournament</span>
+          </button>
+        </div>
       </div>
       {source === 'offline' && <p className="notice">Matches added by the admin can’t load right now. Tournament data still shows.</p>}
 
@@ -56,6 +73,38 @@ export function Schedule({ now }: { now: Date }) {
             <span className="banner__meta">New matches appear here as soon as they’re confirmed.</span>
           </span>
         </div>
+      )}
+
+      {shownTours.length > 0 && (
+        <section className="section">
+          <h2 className="section__label">Tournaments</h2>
+          <div className="tp-cards">
+            {shownTours.map((t) => {
+              const ms = matchesFor(t, events, series)
+              const nm = nextMatch(ms, now)
+              const st = statusOf(t, now)
+              const played = ms.filter((m) => m.w !== null)
+              return (
+                <Link key={t.id} to={`/tournaments/${t.id}`} className={`tp-card tp-card--${st}`}>
+                  <span className="tp-card__top">
+                    <span className={`tp-status tp-status--${st}`}>{STATUS_LABEL[st]}</span>
+                    <span className="small muted">{dateRange(t)}</span>
+                  </span>
+                  <span className="tp-card__name">{t.name}</span>
+                  <span className="small muted">
+                    {[t.format, t.prize && `${t.prize} prize`].filter(Boolean).join(' · ') || `${ms.length} match${ms.length === 1 ? '' : 'es'}`}
+                  </span>
+                  <span className="tp-card__foot">
+                    {t.placement ? <span><b>{t.placement}</b></span>
+                      : nm ? <span>Next: <b>vs {nm.opp}</b> · {parseDay(nm.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{nm.time !== 'TBD' ? ` ${nm.time}` : ''}</span>
+                        : <span className="muted">{played.length ? `${played.filter((m) => m.won).length}W – ${played.filter((m) => m.won === false).length}L` : 'Matches TBA'}</span>}
+                    <span className="tp-card__go">Full schedule →</span>
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+        </section>
       )}
 
       {months.map((m) => (
@@ -103,6 +152,25 @@ export function Schedule({ now }: { now: Date }) {
             ))}
           </ul>
           <p className="small muted">See the whole season on the <Link to="/circuit" className="text-link">Pro Circuit page</Link>.</p>
+        </section>
+      )}
+
+      {pastTours.length > 0 && (
+        <section className="section">
+          <h2 className="section__label">Earlier tournaments</h2>
+          <ul className="rows rows--boxed">
+            {pastTours.map((t) => (
+              <li key={t.id}>
+                <Link to={`/tournaments/${t.id}`} className="row">
+                  <span className="row__main">
+                    <span className="row__name">{t.name}</span>
+                    <span className="small muted">{dateRange(t)}</span>
+                  </span>
+                  {t.placement && <span className="badge badge--gold">{t.placement}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </>

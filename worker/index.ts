@@ -19,7 +19,7 @@
  * syncs now, and a cron trigger syncs every 5 minutes.
  */
 
-import { type D1Database, type Env, type EventRow, minutesOf, visibilityOf } from './shared'
+import { type D1Database, type Env, type EventRow, minutesOf, type TournamentRow, visibilityOf } from './shared'
 import { googleStatus, pushDelete, pushRow, runSync, SYNC_MIGRATIONS, SYNC_SCHEMA } from './google'
 
 import { TYPES } from './shared'
@@ -42,6 +42,20 @@ const SCHEMA = [
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   'CREATE INDEX IF NOT EXISTS events_date ON events (date, time)',
+  `CREATE TABLE IF NOT EXISTS tournaments (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT,
+    format TEXT,
+    prize TEXT,
+    location TEXT,
+    link TEXT,
+    notes TEXT,
+    placement TEXT,
+    visibility TEXT NOT NULL DEFAULT 'public',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
 ]
 
 /** Columns added after the first release; ALTER fails harmlessly if they already exist. */
@@ -51,6 +65,7 @@ const MIGRATIONS = [
   'ALTER TABLE events ADD COLUMN match_ids TEXT',
   'ALTER TABLE events ADD COLUMN visibility TEXT',
   'ALTER TABLE events ADD COLUMN duration_min INTEGER',
+  'ALTER TABLE events ADD COLUMN tournament_id TEXT',
 ]
 
 let schemaReady: Promise<unknown> | null = null
@@ -92,6 +107,21 @@ function toEvent(r: EventRow) {
     ...(r.match_ids ? { matchIds: r.match_ids.split(',') } : {}),
     visibility: visibilityOf(r),
     ...(r.duration_min ? { durationMin: r.duration_min } : {}),
+    ...(r.tournament_id ? { tournamentId: r.tournament_id } : {}),
+  }
+}
+
+function toTournament(t: TournamentRow) {
+  return {
+    id: t.id, name: t.name, startDate: t.start_date,
+    ...(t.end_date ? { endDate: t.end_date } : {}),
+    ...(t.format ? { format: t.format } : {}),
+    ...(t.prize ? { prize: t.prize } : {}),
+    ...(t.location ? { location: t.location } : {}),
+    ...(t.link ? { link: t.link } : {}),
+    ...(t.notes ? { notes: t.notes } : {}),
+    ...(t.placement ? { placement: t.placement } : {}),
+    visibility: t.visibility === 'team' ? 'team' : 'public',
   }
 }
 
@@ -181,6 +211,11 @@ function parseFields(b: Record<string, unknown>, partial: boolean): Record<strin
     if (!VISIBILITIES.includes(b.visibility as (typeof VISIBILITIES)[number])) return 'Visibility must be public or team.'
     out.visibility = b.visibility
   }
+  if ('tournamentId' in b) {
+    const t = b.tournamentId == null ? null : str(b.tournamentId, 64)
+    if (b.tournamentId != null && !t) return 'Bad tournament id.'
+    out.tournament_id = t
+  }
   if ('durationMin' in b) {
     const d = b.durationMin
     if (d !== null && !(Number.isInteger(d) && (d as number) >= 15 && (d as number) <= 24 * 60)) return 'Duration must be 15 minutes to 24 hours.'
@@ -204,6 +239,7 @@ function parseEvent(body: unknown): NewRow | string {
   const row = { opponent: null, ...fields, status, notes: notes || null } as NewRow
   row.visibility = visibilityOf(row)
   row.duration_min = (fields.duration_min as number | null | undefined) ?? null
+  row.tournament_id = (fields.tournament_id as string | null | undefined) ?? null
   return row
 }
 
@@ -347,6 +383,8 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     return error(404, 'Not found.')
   }
 
+  if (parts[1] === 'tournaments' && parts.length <= 3) return handleTournaments(request, env, env.DB, parts[2])
+
   if (parts[1] !== 'events' || parts.length > 3) return error(404, 'Not found.')
   const id = parts[2]
 
@@ -373,8 +411,8 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     if (typeof parsed === 'string') return error(400, parsed)
     const newId = crypto.randomUUID()
     await env.DB.prepare(
-      'INSERT INTO events (id, date, time, type, title, detail, opponent, status, notes, visibility, duration_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(newId, parsed.date, parsed.time, parsed.type, parsed.title, parsed.detail, parsed.opponent, parsed.status, parsed.notes, parsed.visibility, parsed.duration_min).run()
+      'INSERT INTO events (id, date, time, type, title, detail, opponent, status, notes, visibility, duration_min, tournament_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(newId, parsed.date, parsed.time, parsed.type, parsed.title, parsed.detail, parsed.opponent, parsed.status, parsed.notes, parsed.visibility, parsed.duration_min, parsed.tournament_id ?? null).run()
     await pushRow(env, env.DB, newId) // to Google; on failure it's retried by the next sync
     return json({ event: toEvent({ id: newId, ...parsed }) }, 201)
   }
@@ -426,4 +464,165 @@ export default {
     const db = env.DB
     ctx.waitUntil(ensureSchema(db).then(() => runSync(env, db)).then((r) => { if (!r.ok && r.error) console.warn('Google sync:', r.error) }))
   },
+}
+
+// ---------- Tournaments ----------
+// A tournament holds its info (dates, format, prize...). Its matches are ordinary
+// 'tournament' events with tournament_id set and title = the tournament's name,
+// so they show everywhere else and sync to Google like any event.
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+const TIME_RX = /^([01]\d|2[0-3]):[0-5]\d$/
+const BO = ['Bo1', 'Bo2', 'Bo3', 'Bo5']
+
+/** Validate tournament fields; partial=true for PATCH. */
+function parseTournament(b: Record<string, unknown>, partial: boolean): Partial<TournamentRow> | string {
+  const out: Partial<TournamentRow> = {}
+  const has = (k: string) => !partial || k in b
+  if (has('name')) {
+    const name = str(b.name, 100)
+    if (!name) return 'Tournament name is required (max 100 characters).'
+    out.name = name
+  }
+  if (has('startDate')) {
+    const d = str(b.startDate, 10)
+    if (!d || !ISO_DAY.test(d)) return 'Start date must be YYYY-MM-DD.'
+    out.start_date = d
+  }
+  if ('endDate' in b) {
+    const d = b.endDate == null || b.endDate === '' ? null : str(b.endDate, 10)
+    if (d !== null && !ISO_DAY.test(d)) return 'End date must be YYYY-MM-DD.'
+    out.end_date = d
+  }
+  const text: [keyof TournamentRow, string, number][] = [
+    ['format', 'format', 120], ['prize', 'prize', 60], ['location', 'location', 80],
+    ['link', 'link', 300], ['notes', 'notes', 1000], ['placement', 'placement', 40],
+  ]
+  for (const [col, key, max] of text) {
+    if (!(key in b)) continue
+    const v = b[key] == null ? '' : str(b[key], max)
+    if (v === null) return `${key[0].toUpperCase()}${key.slice(1)} is too long (max ${max}).`
+    ;(out as Record<string, unknown>)[col] = v || null
+  }
+  if (out.link && !/^https?:\/\//i.test(out.link)) return 'Link must start with http:// or https://'
+  if ('visibility' in b) {
+    if (b.visibility !== 'public' && b.visibility !== 'team') return 'Visibility must be public or team.'
+    out.visibility = b.visibility
+  }
+  if (out.start_date && out.end_date && out.end_date < out.start_date) return 'End date is before the start date.'
+  return out
+}
+
+interface MatchInput { date: string; time: string; stage: string; opponent: string | null; format: string | null }
+
+/** Validate the list of matches sent with a tournament. */
+function parseMatches(v: unknown): MatchInput[] | string {
+  if (v == null) return []
+  if (!Array.isArray(v) || v.length > 60) return 'Matches must be a list (max 60).'
+  const out: MatchInput[] = []
+  for (const [i, m] of v.entries()) {
+    if (!m || typeof m !== 'object') return `Match ${i + 1} is invalid.`
+    const r = m as Record<string, unknown>
+    const date = str(r.date, 10)
+    if (!date || !ISO_DAY.test(date)) return `Match ${i + 1}: date must be YYYY-MM-DD.`
+    const time = str(r.time, 5) || 'TBD'
+    if (time !== 'TBD' && !TIME_RX.test(time)) return `Match ${i + 1}: time must be HH:MM or TBD.`
+    const stage = r.stage == null ? '' : str(r.stage, 60)
+    if (stage === null) return `Match ${i + 1}: stage is too long.`
+    const opponent = r.opponent == null ? '' : str(r.opponent, 60)
+    if (opponent === null) return `Match ${i + 1}: opponent is too long.`
+    const format = r.format == null || r.format === '' ? null : String(r.format)
+    if (format && !BO.includes(format)) return `Match ${i + 1}: format must be Bo1, Bo2, Bo3 or Bo5.`
+    out.push({ date, time, stage, opponent: opponent || null, format })
+  }
+  return out
+}
+
+/** Same detail text the single-match form writes: "Group stage vs Talon · Bo2". */
+const matchDetail = (m: MatchInput) => [[m.stage, m.opponent && `vs ${m.opponent}`].filter(Boolean).join(' '), m.format].filter(Boolean).join(' · ')
+
+async function insertMatches(env: Env, db: D1Database, t: TournamentRow, matches: MatchInput[]): Promise<string[]> {
+  const ids: string[] = []
+  for (const m of matches) {
+    const id = crypto.randomUUID()
+    await db.prepare(
+      'INSERT INTO events (id, date, time, type, title, detail, opponent, visibility, tournament_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(id, m.date, m.time, 'tournament', t.name, matchDetail(m), m.opponent, t.visibility, t.id).run()
+    ids.push(id)
+  }
+  for (const id of ids) await pushRow(env, db, id) // to Google; failures retry on the next sync
+  return ids
+}
+
+async function handleTournaments(request: Request, env: Env, db: D1Database, id: string | undefined): Promise<Response> {
+  await ensureSchema(db)
+  const admin = await authorized(request, env)
+
+  if (request.method === 'GET' && !id) {
+    const { results } = await db.prepare(
+      `SELECT * FROM tournaments ${admin ? '' : "WHERE visibility = 'public'"} ORDER BY start_date DESC LIMIT 300`,
+    ).all<TournamentRow>()
+    return json({ tournaments: results.map(toTournament) })
+  }
+  if (!admin) return error(401, 'Sign in as admin to change tournaments.')
+
+  let body: Record<string, unknown> = {}
+  if (request.method === 'POST' || request.method === 'PATCH') {
+    try { body = (await request.json()) as Record<string, unknown> } catch { return error(400, 'Invalid JSON.') }
+    if (!body || typeof body !== 'object') return error(400, 'Invalid body.')
+  }
+
+  if (request.method === 'POST' && !id) {
+    const fields = parseTournament(body, false)
+    if (typeof fields === 'string') return error(400, fields)
+    const matches = parseMatches(body.matches)
+    if (typeof matches === 'string') return error(400, matches)
+    const t = {
+      id: crypto.randomUUID(), end_date: null, format: null, prize: null, location: null, link: null, notes: null, placement: null,
+      visibility: 'public', ...fields,
+    } as TournamentRow
+    await db.prepare(
+      'INSERT INTO tournaments (id, name, start_date, end_date, format, prize, location, link, notes, placement, visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(t.id, t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility).run()
+    await insertMatches(env, db, t, matches)
+    return json({ tournament: toTournament(t) }, 201)
+  }
+
+  if (!id) return error(405, 'Method not allowed.')
+  const old = await db.prepare('SELECT * FROM tournaments WHERE id = ?').bind(id).first<TournamentRow>()
+  if (!old) return error(404, 'Tournament not found.')
+
+  if (request.method === 'PATCH') {
+    const fields = parseTournament(body, true)
+    if (typeof fields === 'string') return error(400, fields)
+    const matches = parseMatches(body.matches)
+    if (typeof matches === 'string') return error(400, matches)
+    const t = { ...old, ...fields } as TournamentRow
+    if (t.end_date && t.end_date < t.start_date) return error(400, 'End date is before the start date.')
+    await db.prepare(
+      'UPDATE tournaments SET name = ?, start_date = ?, end_date = ?, format = ?, prize = ?, location = ?, link = ?, notes = ?, placement = ?, visibility = ? WHERE id = ?',
+    ).bind(t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, id).run()
+    // Renaming or hiding the tournament carries over to its matches.
+    if (t.name !== old.name || t.visibility !== old.visibility) {
+      const { results } = await db.prepare('SELECT id FROM events WHERE tournament_id = ?').bind(id).all<{ id: string }>()
+      await db.prepare('UPDATE events SET title = ?, visibility = ? WHERE tournament_id = ?').bind(t.name, t.visibility, id).run()
+      for (const r of results) await pushRow(env, db, r.id)
+    }
+    await insertMatches(env, db, t, matches)
+    return json({ tournament: toTournament(t) })
+  }
+
+  if (request.method === 'DELETE') {
+    const withMatches = new URL(request.url).searchParams.get('matches') === '1'
+    if (withMatches) {
+      const { results } = await db.prepare('SELECT id, google_id FROM events WHERE tournament_id = ?').bind(id).all<{ id: string; google_id: string | null }>()
+      await db.prepare('DELETE FROM events WHERE tournament_id = ?').bind(id).run()
+      for (const r of results) await pushDelete(env, db, r.google_id)
+    } else {
+      await db.prepare('UPDATE events SET tournament_id = NULL WHERE tournament_id = ?').bind(id).run()
+    }
+    await db.prepare('DELETE FROM tournaments WHERE id = ?').bind(id).run()
+    return json({ ok: true })
+  }
+  return error(405, 'Method not allowed.')
 }

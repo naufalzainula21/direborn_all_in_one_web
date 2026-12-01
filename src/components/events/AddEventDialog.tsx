@@ -22,6 +22,8 @@ const DURATIONS: { label: string; min: number | null }[] = [
 ]
 
 interface FormState {
+  /** Set when adding a match from a tournament page */
+  tournamentId?: string
   type: EventType
   date: string
   time: string
@@ -115,7 +117,7 @@ function toEvent(f: FormState): NewEvent {
     case 'tournament': {
       const opp = f.opponent.trim()
       const lead = [f.stage.trim(), opp && `vs ${opp}`].filter(Boolean).join(' ')
-      return { ...base, title: f.tournament.trim(), detail: [lead, f.format].filter(Boolean).join(' · '), opponent: opp || undefined }
+      return { ...base, title: f.tournament.trim(), detail: [lead, f.format].filter(Boolean).join(' · '), opponent: opp || undefined, ...(f.tournamentId ? { tournamentId: f.tournamentId } : {}) }
     }
     case 'scrim': {
       const opp = f.opponent.trim()
@@ -147,7 +149,8 @@ export function AddEventDialog() {
       if (addDialog.editing) setForm(fromEvent(addDialog.editing))
       else {
         const type = addDialog.type ?? 'tournament'
-        setForm({ ...initial(addDialog.date ?? todayISO(new Date())), type, visibility: defaultVisibility(type) })
+        const p = addDialog.preset
+        setForm({ ...initial(addDialog.date ?? todayISO(new Date())), type, visibility: defaultVisibility(type), ...(p ? { tournament: p.tournament, tournamentId: p.tournamentId } : {}) })
       }
       setErrors({})
       setServerError('')

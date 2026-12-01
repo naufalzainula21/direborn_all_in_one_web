@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import { useEvents } from '../data/events'
+import { useTournamentStore } from '../data/tournamentStore'
+import { tournamentOf } from '../lib/tournaments'
 import type { CalendarEvent } from '../data/types'
 import { DIREBORN_LABEL } from '../data/upcoming'
 import { dayMonth, outcomeTone, resultRows, scoreText, upcomingEvents, type ResultRow } from '../lib/board'
@@ -167,6 +169,8 @@ function NextMatchHero({ e, now, onOpen }: { e: CalendarEvent; now: Date; onOpen
   const parts = timed ? countdownParts(startISO(e), now) : null
   const live = timed && !parts
   const fmt = formatOf(e)
+  const { tournaments } = useTournamentStore()
+  const tour = tournamentOf(e, tournaments)
   const stage = e.detail.split(' · ').filter((x) => x !== fmt && !/^vs /i.test(x)).map((x) => x.replace(/\s*vs .*$/i, '')).filter(Boolean)[0]
   return (
     <section className="hero-match">
@@ -181,7 +185,9 @@ function NextMatchHero({ e, now, onOpen }: { e: CalendarEvent; now: Date; onOpen
         </span>
         <div className="hero-match__actions">
           <button type="button" className="btn btn--light" onClick={() => onOpen(e)}>Match details</button>
-          <Link to="/schedule" className="btn btn--ghost-light">Full schedule</Link>
+          {tour
+            ? <Link to={`/tournaments/${tour.id}`} className="btn btn--ghost-light">Tournament schedule</Link>
+            : <Link to="/schedule" className="btn btn--ghost-light">Full schedule</Link>}
         </div>
       </div>
       <div className="hero-match__count" aria-label={parts ? `Starts in ${parts[0]} days ${parts[1]} hours ${parts[2]} minutes` : undefined}>
