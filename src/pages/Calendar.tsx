@@ -144,7 +144,7 @@ export function Calendar({ now }: { now: Date }) {
 }
 
 function TeamCalendar({ now }: { now: Date }) {
-  const { allEvents, openAdd, openEvent, source } = useEvents()
+  const { allEvents, openAdd, openEvent, source, retry } = useEvents()
   const { openNew, tournaments } = useTournamentStore()
   const [tourFilter, setTourFilter] = useState({ ours: true, others: true })
   const shownTours = useMemo(() => tournaments
@@ -210,7 +210,12 @@ function TeamCalendar({ now }: { now: Date }) {
           </button>
         </div>
       </div>
-      {source === 'offline' && <p className="notice">The calendar database can’t be reached right now, so team events aren’t showing.</p>}
+      {source === 'offline' && (
+        <p className="notice notice--action">
+          <span>Team events couldn’t load. Retrying by itself every 20 seconds.</span>
+          <button type="button" className="btn btn--outline btn--sm" onClick={retry}>Try again</button>
+        </p>
+      )}
 
       <div className="cal-toolbar">
         <div className="cal-nav">
@@ -477,7 +482,7 @@ function GoogleCard({ now }: { now: Date }) {
       const r = await syncGoogle()
       setStatus(r.status)
       if (!r.ok) setError(r.error ?? 'Sync failed.')
-      await reload() // always refresh the list, so nothing from Google is missed
+      try { await reload() } catch { /* the events loader retries by itself */ } // always refresh the list
     } catch (err) { setError(err instanceof Error ? err.message : 'Sync failed.') }
     finally { setSyncing(false) }
   }, [reload])

@@ -1721,3 +1721,4 @@ th.ttable__prize { text-align: right; }
   .tour-dot { width: 5px; height: 5px; }
   .tour-dot__more { display: none; }
 }
+.notice--action { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

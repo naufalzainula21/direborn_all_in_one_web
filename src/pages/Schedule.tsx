@@ -57,7 +57,7 @@ export function Schedule({ now }: { now: Date }) {
           </button>
         </div>
       </div>
-      {source === 'offline' && <p className="notice">Matches added by the admin can’t load right now. Tournament data still shows.</p>}
+      {source === 'offline' && <p className="notice">Matches couldn’t load just now. Retrying by itself; tournament data still shows.</p>}
 
       {next ? (
         <button type="button" className="banner" onClick={() => openEvent(next)}>
