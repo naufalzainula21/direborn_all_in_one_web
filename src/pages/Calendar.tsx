@@ -251,13 +251,13 @@ function TeamCalendar({ now }: { now: Date }) {
       <div className={`cal-layout${view === 'month' ? '' : ' cal-layout--single'}`}>
         <div className="cal-main">
           {view === 'month' && !barsOn && <TourBand title={`Tournaments in ${monthLabel(cursor)}`} list={monthTours} />}
-          {view === 'month' && <MonthGrid cursor={cursor} today={today} selected={selected} byDay={byDay} tourList={barsOn ? shownTours : []} onPick={pick} />}
+          {view === 'month' && <MonthGrid cursor={cursor} today={today} selected={selected} byDay={byDay} tourList={barsOn ? shownTours : []} dotTours={barsOn ? undefined : allTours} onPick={pick} />}
           {view === 'week' && <WeekView start={weekStart} today={today} byDay={byDay} tourList={shownTours} onOpen={openEvent} onAdd={(d) => openAdd(d, 'scrim')} />}
           {view === 'list' && <ListView from={cursor} today={today} byDay={byDay} tours={tours} onOpen={openEvent} />}
         </div>
         {view === 'month' && (
           <aside className="cal-side card">
-            <DayPanel day={selected} today={today} events={byDay.get(selected) ?? []} tours={tours.get(selected) ?? []} onOpen={openEvent} onAdd={() => openAdd(selected, 'scrim')} />
+            <DayPanel day={selected} today={today} events={byDay.get(selected) ?? []} tours={allTours.get(selected) ?? []} onOpen={openEvent} onAdd={() => openAdd(selected, 'scrim')} />
           </aside>
         )}
       </div>
@@ -267,8 +267,11 @@ function TeamCalendar({ now }: { now: Date }) {
   )
 }
 
-function MonthGrid({ cursor, today, selected, byDay, tourList, onPick }: {
-  cursor: string; today: string; selected: string; byDay: Map<string, CalendarEvent[]>; tourList: Tournament[]; onPick: (iso: string) => void
+function MonthGrid({ cursor, today, selected, byDay, tourList, dotTours, onPick }: {
+  cursor: string; today: string; selected: string; byDay: Map<string, CalendarEvent[]>; tourList: Tournament[]
+  /** When tournament bars are off: tournaments per day, shown as dots in the corner */
+  dotTours?: TourMap
+  onPick: (iso: string) => void
 }) {
   const first = `${cursor.slice(0, 7)}-01`
   const last = addDays(addMonths(first, 1), -1)
@@ -291,7 +294,8 @@ function MonthGrid({ cursor, today, selected, byDay, tourList, onPick }: {
               {Array.from({ length: 7 }, (_, i) => addDays(w, i)).map((d, i) => {
                 const list = byDay.get(d) ?? []
                 const hidden = segs.filter((g) => g.lane >= MAX_LANES && g.s <= i && g.e >= i).length
-                const dayTours = segs.filter((g) => g.s <= i && g.e >= i).length
+                const dots = dotTours?.get(d) ?? []
+                const dayTours = dotTours ? dots.length : segs.filter((g) => g.s <= i && g.e >= i).length
                 const out = !d.startsWith(month)
                 const cls = ['cal-cell', out && 'is-out', d === today && 'is-today', d === selected && 'is-selected'].filter(Boolean).join(' ')
                 return (
@@ -307,6 +311,12 @@ function MonthGrid({ cursor, today, selected, byDay, tourList, onPick }: {
                       ))}
                       {list.length > 3 && <span className="cal-chip cal-chip--more">+{list.length - 3} more</span>}
                     </span>
+                    {dots.length > 0 && (
+                      <span className="cal-cell__tourdots" aria-hidden="true">
+                        {dots.slice(0, 4).map((t) => <span key={t.id} className={`tour-dot${isOurs(t) ? ' is-ours' : ''}`} />)}
+                        {dots.length > 4 && <span className="tour-dot__more">+{dots.length - 4}</span>}
+                      </span>
+                    )}
                     {list.length > 0 && (
                       <span className="cal-cell__dots" aria-hidden="true">
                         {list.slice(0, 3).map((e) => <span key={e.id} className={`cal-dot cal-dot--${e.type}`} />)}
