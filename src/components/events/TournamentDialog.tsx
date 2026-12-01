@@ -4,7 +4,7 @@ import { ApiError, type MatchInput } from '../../data/api'
 import { useTournamentStore } from '../../data/tournamentStore'
 import type { Tournament } from '../../data/types'
 import { todayISO } from '../../lib/format'
-import { attendingStatus, isOurs, nextDay } from '../../lib/tournaments'
+import { attendingStatus, isOurs, nextDay, TIERS } from '../../lib/tournaments'
 
 const FORMATS = ['Bo1', 'Bo2', 'Bo3', 'Bo5']
 const STAGES = [
@@ -15,7 +15,7 @@ const STAGES = [
 interface Row extends MatchInput { tbd: boolean; rid: number }
 interface Info {
   name: string; startDate: string; endDate: string; format: string; prize: string
-  location: string; link: string; notes: string; placement: string; isPublic: boolean; attending: boolean
+  location: string; link: string; notes: string; placement: string; isPublic: boolean; attending: boolean; tier: string
 }
 
 let rowSeq = 0
@@ -29,6 +29,7 @@ const infoFrom = (t?: Tournament): Info => ({
   format: t?.format ?? '', prize: t?.prize ?? '', location: t?.location ?? '', link: t?.link ?? '',
   notes: t?.notes ?? '', placement: t?.placement ?? '', isPublic: (t?.visibility ?? 'public') === 'public',
   attending: t ? isOurs(t) : true,
+  tier: t?.tier ?? '',
 })
 
 /** Add a tournament with all its matches at once, or edit one (and add more matches). */
@@ -94,7 +95,7 @@ export function TournamentDialog() {
     setSaving(true); setServerError('')
     const payload = {
       name: info.name.trim(), startDate: info.startDate, endDate: info.endDate || undefined,
-      format: info.format.trim(), prize: info.prize.trim(), location: info.location.trim(), link: info.link.trim(),
+      tier: info.tier, format: info.format.trim(), prize: info.prize.trim(), location: info.location.trim(), link: info.link.trim(),
       notes: info.notes.trim(), placement: info.placement.trim(), visibility: info.isPublic ? 'public' as const : 'team' as const,
       direbornStatus: rows.length ? 'playing' as const : attendingStatus(editing ?? { direbornStatus: 'watching' }, info.attending),
       matches: rows.map((r) => ({ date: r.date, time: r.tbd ? 'TBD' : r.time, stage: r.stage.trim(), opponent: r.opponent.trim(), format: r.format })),
@@ -151,6 +152,13 @@ export function TournamentDialog() {
                 aria-invalid={!!errors.endDate} aria-describedby={errors.endDate ? id('endDate-err') : undefined} />
               {fieldErr('endDate')}
             </div>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor={id('tier')}>Tier <span className="field__opt">optional</span></label>
+            <select id={id('tier')} value={info.tier} onChange={(e) => setI('tier', e.target.value)}>
+              <option value="">Not set</option>
+              {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
           </div>
           <div className="field">
             <label className="field__label" htmlFor={id('format')}>Format <span className="field__opt">optional</span></label>

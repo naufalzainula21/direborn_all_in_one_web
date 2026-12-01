@@ -118,3 +118,21 @@ export function direbornBadge(t: Tournament, now: Date): string {
   if (!isOurs(t)) return ''
   return statusOf(t, now) === 'finished' ? 'Played' : 'Attending'
 }
+
+/** Short organiser badge shown in tournament tables (text, not the organiser's logo). */
+export function organizerOf(name: string): { short: string; tone: string } {
+  const n = name.toLowerCase()
+  if (n.startsWith('blast')) return { short: 'BLAST', tone: 'blast' }
+  if (n.startsWith('pgl')) return { short: 'PGL', tone: 'pgl' }
+  if (n.startsWith('dreamleague')) return { short: 'DL', tone: 'esl' }
+  if (n.startsWith('esl')) return { short: 'ESL', tone: 'esl' }
+  if (n.startsWith('ept')) return { short: 'EPT', tone: 'esl' }
+  if (n.startsWith('fissure')) return { short: 'FIS', tone: 'fissure' }
+  if (n.startsWith('esports nations')) return { short: 'ENC', tone: 'enc' }
+  if (n.startsWith('epl')) return { short: 'EPL', tone: 'epl' }
+  if (n.startsWith('1win')) return { short: '1W', tone: 'other' }
+  if (n.startsWith('clavision')) return { short: 'CLV', tone: 'other' }
+  return { short: name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase(), tone: 'other' }
+}
+
+export const TIERS = ['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4', 'Qualifier']

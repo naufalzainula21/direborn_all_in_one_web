@@ -17,7 +17,7 @@
  *   admin can switch one to team-only in the app.
  */
 import { type D1Database, type Env, type EventRow, minutesOf, OURS, type TournamentRow, TYPES, visibilityOf } from './shared'
-import { resetToPicture } from './seed'
+import { addPictureDetails, resetToPicture } from './seed'
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar'
 const PULL_FROM_DAYS = 60
@@ -230,6 +230,7 @@ export const SYNC_MIGRATIONS = [
   'ALTER TABLE tournaments ADD COLUMN google_updated TEXT',
   'ALTER TABLE tournaments ADD COLUMN sync_pending INTEGER',
   'ALTER TABLE tournaments ADD COLUMN direborn_status TEXT',
+  'ALTER TABLE tournaments ADD COLUMN tier TEXT',
 ]
 
 /** Load the 2026–2028 tournament list once (see seed.ts). */
@@ -256,6 +257,7 @@ export async function runSeed(db: D1Database) {
   }
   // Once (1 Dec 2026): empty the schedule and start over from the picture (see seed.ts).
   await resetToPicture(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
+  await addPictureDetails(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
 }
 
 async function getState(db: D1Database, key: string): Promise<string | null> {
@@ -321,7 +323,7 @@ function tournamentToGoogle(t: TournamentRow) {
   const ours = OURS.includes(t.direborn_status ?? 'watching')
   return {
     summary: tournamentSummary(t),
-    description: [t.format, t.prize && `Prize pool: ${t.prize}`, t.location, t.link, t.notes].filter(Boolean).join('\n'),
+    description: [t.tier, t.format, t.prize && `Prize pool: ${t.prize}`, t.location, t.link, t.notes].filter(Boolean).join('\n'),
     start: { date: t.start_date, dateTime: null },
     end: { date: addDay(lastDay), dateTime: null },
     colorId: ours ? '11' : '8', // tomato for Direborn's, graphite for the rest

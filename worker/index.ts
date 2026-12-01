@@ -123,6 +123,7 @@ function toTournament(t: TournamentRow) {
     ...(t.notes ? { notes: t.notes } : {}),
     ...(t.placement ? { placement: t.placement } : {}),
     ...(t.dates_tba ? { datesTba: true } : {}),
+    ...(t.tier ? { tier: t.tier } : {}),
     direbornStatus: t.direborn_status ?? 'watching',
     visibility: t.visibility === 'team' ? 'team' : 'public',
   }
@@ -514,6 +515,11 @@ function parseTournament(b: Record<string, unknown>, partial: boolean): Partial<
     out.visibility = b.visibility
   }
   if ('datesTba' in b) out.dates_tba = b.datesTba ? 1 : 0
+  if ('tier' in b) {
+    const tier = b.tier == null || b.tier === '' ? null : str(b.tier, 20)
+    if (b.tier != null && b.tier !== '' && !tier) return 'Tier is too long.'
+    out.tier = tier
+  }
   if ('direbornStatus' in b) {
     if (!DIREBORN_STATUSES.includes(b.direbornStatus as (typeof DIREBORN_STATUSES)[number])) return 'Unknown Direborn status.'
     out.direborn_status = b.direbornStatus as string
@@ -602,8 +608,8 @@ async function handleTournaments(request: Request, env: Env, db: D1Database, id:
       visibility: 'public', direborn_status: 'registered', ...fields,
     } as TournamentRow
     await db.prepare(
-      'INSERT INTO tournaments (id, name, start_date, end_date, format, prize, location, link, notes, placement, visibility, dates_tba, direborn_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(t.id, t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0, t.direborn_status).run()
+      'INSERT INTO tournaments (id, name, start_date, end_date, format, prize, location, link, notes, placement, visibility, dates_tba, direborn_status, tier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(t.id, t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0, t.direborn_status, t.tier ?? null).run()
     await insertMatches(env, db, t, matches)
     await pushTournament(env, db, t.id)
     return json({ tournament: toTournament(t) }, 201)
@@ -621,8 +627,8 @@ async function handleTournaments(request: Request, env: Env, db: D1Database, id:
     const t = { ...old, ...fields } as TournamentRow
     if (t.end_date && t.end_date < t.start_date) return error(400, 'End date is before the start date.')
     await db.prepare(
-      'UPDATE tournaments SET name = ?, start_date = ?, end_date = ?, format = ?, prize = ?, location = ?, link = ?, notes = ?, placement = ?, visibility = ?, dates_tba = ?, direborn_status = ? WHERE id = ?',
-    ).bind(t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0, t.direborn_status ?? 'watching', id).run()
+      'UPDATE tournaments SET name = ?, start_date = ?, end_date = ?, format = ?, prize = ?, location = ?, link = ?, notes = ?, placement = ?, visibility = ?, dates_tba = ?, direborn_status = ?, tier = ? WHERE id = ?',
+    ).bind(t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0, t.direborn_status ?? 'watching', t.tier ?? null, id).run()
     await pushTournament(env, db, id)
     // Renaming or hiding the tournament carries over to its matches.
     if (t.name !== old.name || t.visibility !== old.visibility) {

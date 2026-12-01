@@ -4,6 +4,7 @@ import { BackHome } from '../components/BackHome'
 import { Icon } from '../components/Icon'
 import { useEvents } from '../data/events'
 import { useTournamentStore } from '../data/tournamentStore'
+import { TournamentTable } from '../components/tournaments/TournamentTable'
 import { dateRange, direbornBadge, isOurs, matchesFor, nextMatch, STATUS_LABEL, statusOf } from '../lib/tournaments'
 import { CONFIDENCE_LABEL } from '../data/upcoming'
 import type { CalendarEvent } from '../data/types'
@@ -118,17 +119,8 @@ export function Schedule({ now }: { now: Date }) {
             <h2 className="section__label">Other tournaments on the circuit</h2>
             <span className="small muted">Only you and coach see these. <Link to="/tournaments" className="text-link">Choose which ones Direborn attends →</Link></span>
           </div>
-          <ul className="rows rows--boxed">
-            {(allLater ? laterTours : laterTours.slice(0, 6)).map((t) => (
-              <li key={t.id}>
-                <Link to={`/tournaments/${t.id}`} className="row row--tight tp-later">
-                  <span className="tp-later__date">{dateRange(t)}</span>
-                  <span className="row__name">{t.name}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {laterTours.length > 6 && (
+          <TournamentTable list={allLater ? laterTours : laterTours.slice(0, 8)} />
+          {laterTours.length > 8 && (
             <button type="button" className="btn btn--outline btn--sm tp-more" onClick={() => setAllLater((v) => !v)}>
               {allLater ? 'Show fewer' : `Show all ${laterTours.length} tournaments`}
             </button>

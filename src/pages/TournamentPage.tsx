@@ -69,6 +69,7 @@ export function TournamentPage({ now }: { now: Date }) {
           </span>
           <h1 className="tp-head__title">{t.name}</h1>
           <div className="tp-facts">
+            {t.tier && <span className="tp-fact"><b>{t.tier}</b></span>}
             {t.format && <span className="tp-fact"><Icon name="trophy" size={15} />{t.format}</span>}
             {t.prize && <span className="tp-fact"><span aria-hidden="true">$</span>{t.prize.replace(/^\$/, '')} prize pool</span>}
             {t.location && <span className="tp-fact"><Icon name="globe" size={15} />{t.location}</span>}

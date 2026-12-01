@@ -105,3 +105,40 @@ export async function resetToPicture(db: D1Database, getState: (k: string) => Pr
   }
   await setState(RESET_KEY, '1')
 }
+
+/**
+ * Tier, prize pool and location for the picture's tournaments, where published
+ * (checked 1 Dec 2026: Liquipedia "Upcoming" table, ESL / PGL / tournament
+ * pages). Unknown values stay empty and can be filled in from the app.
+ * Key: name|start date. Only empty fields are filled.
+ */
+const DETAILS: Record<string, { tier?: string; prize?: string; location?: string }> = {
+  'BLAST SLAM IX|2026-11-20': { tier: 'Tier 1', prize: '$1,000,000' },
+  'DreamLeague Season 30|2026-12-02': { tier: 'Tier 1', prize: '$750,000', location: 'Europe (online)' },
+  'DreamLeague Season 31 Qualifiers|2027-01-02': { tier: 'Qualifier', location: 'Online' },
+  'DreamLeague Division 2 Series 6|2027-01-09': { tier: 'Tier 3', location: 'Europe (online)' },
+  'DreamLeague Season 31|2027-01-20': { tier: 'Tier 1', prize: '$750,000', location: 'Europe (online)' },
+  'ESL One Munich Qualifiers|2027-01-30': { tier: 'Qualifier', location: 'Online' },
+  'BLAST SLAM X|2027-02-16': { tier: 'Tier 1', prize: '$750,000', location: 'Europe' },
+  'PGL Wallachia Season 10|2027-03-02': { tier: 'Tier 1', prize: '$1,000,000', location: 'Bucharest, Romania' },
+  'DreamLeague Season 32 Qualifiers|2027-03-19': { tier: 'Qualifier', location: 'Online' },
+  'Clavision x DOTA PIT Season 3|2027-03-21': { tier: 'Tier 1', location: 'China' },
+  'ESL One Munich|2027-04-04': { tier: 'Tier 1', prize: '$1,000,000', location: 'Munich, Germany' },
+  'DreamLeague Division 2 Series 7|2027-04-13': { tier: 'Tier 3', prize: '$50,000', location: 'Europe (online)' },
+  'DreamLeague Season 32|2027-04-26': { tier: 'Tier 1', prize: '$750,000', location: 'Europe (online)' },
+  'PGL Wallachia Season 11|2027-05-11': { tier: 'Tier 1', prize: '$1,000,000', location: 'Bucharest, Romania' },
+  'BLAST SLAM XI|2027-05-25': { tier: 'Tier 1', prize: '$750,000', location: 'Malta' },
+  'PGL Wallachia Season 12|2027-10-19': { tier: 'Tier 1', prize: '$1,000,000' },
+  'Esports Nations Cup|2027-11-07': { tier: 'Tier 1', prize: '$1,500,000' },
+}
+
+export async function addPictureDetails(db: D1Database, getState: (k: string) => Promise<string | null>, setState: (k: string, v: string) => Promise<void>) {
+  if (await getState('picture_details_2026_12_01')) return
+  for (const t of PICTURE) {
+    const d = DETAILS[`${t.name}|${t.start}`]
+    if (!d) continue
+    await db.prepare(`UPDATE tournaments SET tier = COALESCE(tier, ?), prize = COALESCE(prize, ?), location = COALESCE(location, ?), sync_pending = 1
+      WHERE id = ?`).bind(d.tier ?? null, d.prize ?? null, d.location ?? null, `pic-${t.start.slice(0, 4)}-${slug(t.name)}-${t.start}`).run()
+  }
+  await setState('picture_details_2026_12_01', '1')
+}

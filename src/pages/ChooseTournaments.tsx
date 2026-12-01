@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../components/Icon'
-import { useEvents } from '../data/events'
 import { useTournamentStore } from '../data/tournamentStore'
 import type { Tournament } from '../data/types'
 import { useAuth } from '../lib/auth'
 import { parseDay, todayISO } from '../lib/format'
-import { attendingStatus, dateRange, isOurs, matchesFor } from '../lib/tournaments'
+import { TournamentTable } from '../components/tournaments/TournamentTable'
+import { attendingStatus, isOurs } from '../lib/tournaments'
 
 type Show = 'upcoming' | 'attending' | 'all'
 
@@ -14,10 +14,8 @@ type Show = 'upcoming' | 'attending' | 'all'
 export function ChooseTournaments({ now }: { now: Date }) {
   const { admin } = useAuth()
   const { tournaments, update, openNew, loaded } = useTournamentStore()
-  const { allEvents, series } = useEvents()
   const [show, setShow] = useState<Show>('upcoming')
   const [query, setQuery] = useState('')
-  const [busy, setBusy] = useState<Set<string>>(new Set())
   /** Switch positions shown right away, before the save finishes */
   const [pending, setPending] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
@@ -42,12 +40,10 @@ export function ChooseTournaments({ now }: { now: Date }) {
 
   const toggle = async (t: Tournament, on: boolean) => {
     setError('')
-    setBusy((b) => new Set(b).add(t.id))
     setPending((p) => ({ ...p, [t.id]: on }))
     try { await update(t.id, { direbornStatus: attendingStatus(t, on) }) }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not save. Try again.') }
     finally {
-      setBusy((b) => { const n = new Set(b); n.delete(t.id); return n })
       setPending((p) => { const n = { ...p }; delete n[t.id]; return n })
     }
   }
@@ -92,27 +88,13 @@ export function ChooseTournaments({ now }: { now: Date }) {
           : months.map(([m, ts]) => (
             <section key={m} className="section">
               <h2 className="section__label">{parseDay(`${m}-01`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h2>
-              <ul className="rows rows--boxed">
-                {ts.map((t) => {
-                  const on = pending[t.id] ?? isOurs(t)
-                  const n = matchesFor(t, allEvents, series).length
-                  const past = (t.endDate ?? t.startDate) < today
-                  return (
-                    <li key={t.id} className={`choose-row${on ? ' is-on' : ''}${past ? ' is-past' : ''}`}>
-                      <label className="choose-switch">
-                        <input type="checkbox" role="switch" checked={on} onChange={(e) => void toggle(t, e.target.checked)}
-                          aria-label={`Direborn attends ${t.name}`} />
-                        <span className="choose-switch__track" aria-hidden="true"><span className="choose-switch__thumb" /></span>
-                      </label>
-                      <Link to={`/tournaments/${t.id}`} className="choose-row__main">
-                        <span className="row__name">{t.name}</span>
-                        <span className="small muted">{dateRange(t)}{n ? ` · ${n} Direborn match${n === 1 ? '' : 'es'}` : ''}{past ? ' · finished' : ''}</span>
-                      </Link>
-                      <span className={`choose-row__state${on ? ' is-on' : ''}`}>{busy.has(t.id) ? 'Saving…' : on ? 'Attending' : ''}</span>
-                    </li>
-                  )
-                })}
-              </ul>
+              <TournamentTable list={ts} leadLabel="Attend" isOn={(t) => pending[t.id] ?? isOurs(t)} lead={(t) => (
+                <label className="choose-switch">
+                  <input type="checkbox" role="switch" checked={pending[t.id] ?? isOurs(t)} onChange={(e) => void toggle(t, e.target.checked)}
+                    aria-label={`Direborn attends ${t.name}`} />
+                  <span className="choose-switch__track" aria-hidden="true"><span className="choose-switch__thumb" /></span>
+                </label>
+              )} />
             </section>
           ))}
     </>

@@ -65,6 +65,8 @@ export interface TournamentRow {
   visibility: string
   /** 1 = exact dates not announced; the range covers the expected months */
   dates_tba?: number | null
+  /** "Tier 1", "Tier 2", "Tier 3", "Tier 4" or "Qualifier" */
+  tier?: string | null
   /** watching | planning | registered | playing | not_attending */
   direborn_status?: string | null
   google_id?: string | null

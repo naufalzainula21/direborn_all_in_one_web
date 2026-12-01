@@ -89,6 +89,8 @@ export interface Tournament {
   placement?: string
   /** Exact dates not announced; startDate–endDate covers the expected months */
   datesTba?: boolean
+  /** "Tier 1", "Tier 2", "Tier 3", "Tier 4" or "Qualifier" */
+  tier?: string
   direbornStatus: DirebornStatus
   visibility: Visibility
 }
