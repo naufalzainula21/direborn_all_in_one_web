@@ -27,6 +27,8 @@ interface EventsState {
   reload: () => Promise<void>
   /** Try loading events again now (after a failed load) */
   retry: () => void
+  /** Why the last load failed (shown with the notice) */
+  loadError: string
   add: (e: NewEvent) => Promise<CalendarEvent>
   remove: (id: string) => Promise<void>
   update: (id: string, patch: EventPatch) => Promise<CalendarEvent>
@@ -76,16 +78,18 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   // Load events. A brief failure (bad signal, the site updating) is retried before
   // showing the "can't load" notice, and keeps retrying every 20 s after that.
   const [attempt, setAttempt] = useState(0)
+  const [loadError, setLoadError] = useState('')
   useEffect(() => {
     let cancelled = false
     let timer = 0
     const load = async (tries: number) => {
       try {
         const { events } = await fetchEvents()
-        if (!cancelled) { setTeamEvents(events); setSource('db') }
-      } catch {
+        if (!cancelled) { setTeamEvents(events); setSource('db'); setLoadError('') }
+      } catch (err) {
         if (cancelled) return
         if (tries < 3) { timer = window.setTimeout(() => void load(tries + 1), tries * 1500); return }
+        setLoadError(err instanceof Error ? err.message : String(err))
         setSource('offline')
         timer = window.setTimeout(() => void load(3), 20_000)
       }
@@ -151,8 +155,8 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   const closeEvent = useCallback(() => setEventDetail(null), [])
 
   const value = useMemo(
-    () => ({ events, allEvents, reload, retry, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent }),
-    [events, allEvents, reload, retry, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent],
+    () => ({ events, allEvents, reload, retry, loadError, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent }),
+    [events, allEvents, reload, retry, loadError, source, games, series, add, remove, update, openResult, resultFor, closeResult, openAdd, openEdit, addDialog, closeAdd, openMatch, matchKey, closeMatch, openEvent, eventDetail, closeEvent],
   )
   return <EventsContext.Provider value={value}>{children}</EventsContext.Provider>
 }

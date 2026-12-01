@@ -144,7 +144,7 @@ export function Calendar({ now }: { now: Date }) {
 }
 
 function TeamCalendar({ now }: { now: Date }) {
-  const { allEvents, openAdd, openEvent, source, retry } = useEvents()
+  const { allEvents, openAdd, openEvent, source, retry, loadError } = useEvents()
   const { openNew, tournaments } = useTournamentStore()
   const [tourFilter, setTourFilter] = useState({ ours: true, others: true })
   const shownTours = useMemo(() => tournaments
@@ -212,7 +212,7 @@ function TeamCalendar({ now }: { now: Date }) {
       </div>
       {source === 'offline' && (
         <p className="notice notice--action">
-          <span>Team events couldn’t load. Retrying by itself every 20 seconds.</span>
+          <span>Team events couldn’t load. Retrying by itself every 20 seconds.{loadError && <><br /><span className="small">Error: {loadError}</span></>}</span>
           <button type="button" className="btn btn--outline btn--sm" onClick={retry}>Try again</button>
         </p>
       )}
@@ -514,10 +514,10 @@ function GoogleCard({ now }: { now: Date }) {
           <h2 className="card__title">Google Calendar</h2>
           {status?.configured ? (
             <p className="muted small">
-              Two-way sync is on. Changes here reach Google in seconds; changes in Google show here within 5 minutes, or right away when you open this page.
+              The app is the main calendar and Google is a copy: everything you add, change or delete here reaches Google in seconds. Changes made directly in Google aren’t copied back, so edit here.
             </p>
           ) : (
-            <p className="muted small">Not connected yet. Once it is, this calendar and your Google calendar stay in step both ways.</p>
+            <p className="muted small">Not connected yet. Once it is, everything here is copied to your Google calendar.</p>
           )}
         </div>
       </div>

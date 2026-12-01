@@ -1,5 +1,10 @@
 /**
- * Two-way sync between the events table and one Google calendar.
+ * Sync from the app to one Google calendar.
+ *
+ * ONE-WAY since 1 Dec 2026 (Naufal): the app is the source of truth and Google
+ * is a copy. Everything added, changed or deleted in the app is written to
+ * Google; nothing is read back (PULL_FROM_GOOGLE = false). The pull code below
+ * is kept in case two-way is wanted again.
  *
  * The Worker signs in as a Google service account (GOOGLE_SERVICE_ACCOUNT, the
  * JSON key) that the calendar (GOOGLE_CALENDAR_ID) is shared with, with
@@ -20,6 +25,8 @@ import { type D1Database, type Env, type EventRow, minutesOf, OURS, type Tournam
 import { addPictureDetails, resetToPicture } from './seed'
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar'
+/** Off: Google is a copy of the app, changes made in Google aren't read back. */
+const PULL_FROM_GOOGLE = false
 const PULL_FROM_DAYS = 60
 /** Marks events that were created in Google, not in the app. */
 const FROM_GOOGLE = 'Added in Google Calendar'
@@ -254,6 +261,12 @@ export async function runSeed(db: D1Database) {
   if (!(await getState(db, 'no_emoji_titles_2026_12_01'))) {
     await db.prepare('UPDATE tournaments SET sync_pending = 1').run()
     await setState(db, 'no_emoji_titles_2026_12_01', '1')
+  }
+  // Once (1 Dec 2026, switch to one-way): remove events that were copied in FROM Google.
+  // They stay in Google Calendar; only the app's copies go. Nothing is deleted in Google.
+  if (!(await getState(db, 'one_way_cleanup_2026_12_01'))) {
+    await db.prepare('DELETE FROM events WHERE detail = ? AND tournament_id IS NULL').bind(FROM_GOOGLE).run()
+    await setState(db, 'one_way_cleanup_2026_12_01', '1')
   }
   // Once (1 Dec 2026): empty the schedule and start over from the picture (see seed.ts).
   await resetToPicture(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
@@ -497,7 +510,7 @@ export async function runSync(env: Env, db: D1Database): Promise<SyncResult> {
       if (err) throw new Error(err)
       pushed++
     }
-    const pulled = await pull(env, db)
+    const pulled = PULL_FROM_GOOGLE ? await pull(env, db) : 0
     await setState(db, 'google_last_sync', new Date().toISOString())
     await setState(db, 'google_last_error', null)
     return { ok: true, pushed, pulled }
