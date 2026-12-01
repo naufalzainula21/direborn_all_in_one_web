@@ -70,13 +70,26 @@ const MIGRATIONS = [
 
 let schemaReady: Promise<unknown> | null = null
 /** Create the table on first use, once per Worker instance. */
+/**
+ * Bump when SCHEMA / MIGRATIONS / one-time data steps change. When the stored
+ * version matches, start-up costs one query instead of ~30 (Cloudflare's free
+ * plan allows only 50 database calls per request).
+ */
+const SCHEMA_VERSION = '2026-12-01d'
+
 function ensureSchema(db: D1Database) {
   schemaReady ??= (async () => {
+    try {
+      const v = await db.prepare("SELECT value FROM sync_state WHERE key = 'schema_version'").first<{ value: string }>()
+      if (v?.value === SCHEMA_VERSION) return
+    } catch { /* first run: table not there yet */ }
     for (const sql of [...SCHEMA, ...SYNC_SCHEMA]) await db.prepare(sql).run()
     for (const sql of [...MIGRATIONS, ...SYNC_MIGRATIONS]) {
       try { await db.prepare(sql).run() } catch { /* column already exists */ }
     }
     await runSeed(db)
+    await db.prepare("INSERT INTO sync_state (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(SCHEMA_VERSION).run()
   })().catch((err) => {
     schemaReady = null
     throw err

@@ -28,6 +28,12 @@ const SCOPE = 'https://www.googleapis.com/auth/calendar'
 /** Off: Google is a copy of the app, changes made in Google aren't read back. */
 const PULL_FROM_GOOGLE = false
 const PULL_FROM_DAYS = 60
+/**
+ * Items per sync run. Cloudflare's free plan allows ~50 database calls and 50
+ * outgoing requests per run; the cron runs every minute, so small batches still
+ * keep up (about 20 items a minute).
+ */
+const BATCH = { deletes: 8, tournaments: 6, events: 6 }
 /** Marks events that were created in Google, not in the app. */
 const FROM_GOOGLE = 'Added in Google Calendar'
 const MAX_PULL_ITEMS = 2500
@@ -481,30 +487,15 @@ export async function runSync(env: Env, db: D1Database): Promise<SyncResult> {
   if (!googleConfigured(env)) return { ok: false, pushed: 0, pulled: 0, error: 'Google Calendar isn’t connected yet.' }
   let pushed = 0
   try {
-    // Once: events pulled from Google before 28 Nov 2026 came in team-only; make them public.
-    if (!(await getState(db, 'migrated_google_public'))) {
-      await db.prepare('UPDATE events SET visibility = ? WHERE google_id IS NOT NULL AND detail = ? AND sync_pending = 0').bind('public', FROM_GOOGLE).run()
-      await setState(db, 'migrated_google_public', '1')
-    }
-    // Once: give events made in Google a type from their title (they all came in as "Team event").
-    if (!(await getState(db, 'migrated_google_types'))) {
-      const { results } = await db.prepare('SELECT id, title, opponent FROM events WHERE detail = ? AND sync_pending = 0').bind(FROM_GOOGLE).all<{ id: string; title: string; opponent: string | null }>()
-      for (const r of results) {
-        const t = readGoogleTitle(r.title)
-        await db.prepare('UPDATE events SET type = ?, title = ?, opponent = ? WHERE id = ?').bind(t.type, t.title.slice(0, 100), t.opponent?.slice(0, 60) ?? null, r.id).run()
-      }
-      await setState(db, 'migrated_google_types', '1')
-    }
-    const { results: dels } = await db.prepare('SELECT google_id FROM google_deletes LIMIT 300').all<{ google_id: string }>()
+    const { results: dels } = await db.prepare('SELECT google_id FROM google_deletes LIMIT ?').bind(BATCH.deletes).all<{ google_id: string }>()
     for (const d of dels) await pushDelete(env, db, d.google_id)
-    await runSeed(db)
-    const { results: tours } = await db.prepare('SELECT id FROM tournaments WHERE google_id IS NULL OR sync_pending = 1 ORDER BY start_date LIMIT 60').all<{ id: string }>()
+    const { results: tours } = await db.prepare('SELECT id FROM tournaments WHERE google_id IS NULL OR sync_pending = 1 ORDER BY start_date LIMIT ?').bind(BATCH.tournaments).all<{ id: string }>()
     for (const t of tours) {
       const err = await pushTournament(env, db, t.id)
       if (err) throw new Error(err)
       pushed++
     }
-    const { results: pending } = await db.prepare('SELECT id FROM events WHERE google_id IS NULL OR sync_pending = 1 ORDER BY date LIMIT 100').all<{ id: string }>()
+    const { results: pending } = await db.prepare('SELECT id FROM events WHERE google_id IS NULL OR sync_pending = 1 ORDER BY date LIMIT ?').bind(BATCH.events).all<{ id: string }>()
     for (const r of pending) {
       const err = await pushRow(env, db, r.id)
       if (err) throw new Error(err)

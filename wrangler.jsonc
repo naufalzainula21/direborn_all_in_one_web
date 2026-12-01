@@ -23,8 +23,8 @@
   "vars": {
     "GOOGLE_CALENDAR_ID": "faf8ba789b132009f296ca249ef7ffbda40e7c82e15e860d85d35a0bfee3a84c@group.calendar.google.com"
   },
-  // Pull changes made in Google Calendar every 5 minutes.
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // Copy pending app changes to Google Calendar every minute (small batches).
+  "triggers": { "crons": ["* * * * *"] },
   // Keep variables added in the Cloudflare dashboard when deploying.
   "keep_vars": true,
   "observability": { "enabled": true }
