@@ -5,10 +5,10 @@ import { Icon } from '../components/Icon'
 import { fetchFeedUrl, fetchGoogleStatus, syncGoogle, type GoogleStatus } from '../data/api'
 import { useEvents, visibilityOf } from '../data/events'
 import { useTournamentStore } from '../data/tournamentStore'
-import type { CalendarEvent, DirebornStatus, EventType, Tournament } from '../data/types'
+import type { CalendarEvent, EventType, Tournament } from '../data/types'
 import { useAuth } from '../lib/auth'
 import { addDays, mondayOf, parseDay, toISODate, todayISO } from '../lib/format'
-import { dateRange, DIREBORN, isOurs } from '../lib/tournaments'
+import { attendingStatus, dateRange, isOurs } from '../lib/tournaments'
 
 type View = 'month' | 'week' | 'list'
 
@@ -33,27 +33,28 @@ function tournamentsByDay(list: Tournament[]): TourMap {
 
 const tourLabel = (t: Tournament) => (t.datesTba ? `${t.name} (dates TBA)` : t.name)
 
-/** Tournaments on a day, each with a quick "is Direborn in it?" switch. */
+/** Tournaments on a day, each with a quick "Attending" switch. */
 function TourRows({ list }: { list: Tournament[] }) {
   const { update } = useTournamentStore()
-  const [busy, setBusy] = useState('')
+  const [pending, setPending] = useState<Record<string, boolean>>({})
   if (!list.length) return null
-  const set = async (t: Tournament, direbornStatus: DirebornStatus) => {
-    setBusy(t.id)
-    try { await update(t.id, { direbornStatus }) } finally { setBusy('') }
+  const set = async (t: Tournament, on: boolean) => {
+    setPending((p) => ({ ...p, [t.id]: on }))
+    try { await update(t.id, { direbornStatus: attendingStatus(t, on) }) }
+    finally { setPending((p) => { const n = { ...p }; delete n[t.id]; return n }) }
   }
   return (
     <ul className="cal-tours">
       {list.map((t) => (
-        <li key={t.id} className={`cal-tour-row${isOurs(t) ? ' is-ours' : ''}${t.direbornStatus === 'not_attending' ? ' is-skip' : ''}${t.datesTba ? ' is-tba' : ''}`}>
+        <li key={t.id} className={`cal-tour-row${isOurs(t) ? ' is-ours' : ''}${t.datesTba ? ' is-tba' : ''}`}>
           <Link to={`/tournaments/${t.id}`} className="cal-tour-row__main">
             <span className="cal-tour-row__name">{isOurs(t) ? '🏆 ' : ''}{t.name}</span>
             <span className="small muted">{t.datesTba ? 'Dates not announced' : dateRange(t)}</span>
           </Link>
-          <select aria-label={`Is Direborn in ${t.name}?`} value={t.direbornStatus} disabled={busy === t.id}
-            onChange={(e) => void set(t, e.target.value as DirebornStatus)}>
-            {DIREBORN.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-          </select>
+          <label className="attend-toggle">
+            <input type="checkbox" checked={pending[t.id] ?? isOurs(t)} onChange={(e) => void set(t, e.target.checked)} />
+            <span>Attending</span>
+          </label>
         </li>
       ))}
     </ul>
@@ -115,9 +116,9 @@ export function Calendar({ now }: { now: Date }) {
 function TeamCalendar({ now }: { now: Date }) {
   const { allEvents, openAdd, openEvent, source } = useEvents()
   const { openNew, tournaments } = useTournamentStore()
-  const [tourFilter, setTourFilter] = useState({ ours: true, others: true, skipped: false })
+  const [tourFilter, setTourFilter] = useState({ ours: true, others: true })
   const tours = useMemo(() => tournamentsByDay(tournaments
-    .filter((t) => (t.direbornStatus === 'not_attending' ? tourFilter.skipped : isOurs(t) ? tourFilter.ours : tourFilter.others))
+    .filter((t) => (isOurs(t) ? tourFilter.ours : tourFilter.others))
     // Direborn's first, so they're never hidden behind "+n more".
     .sort((a, b) => Number(isOurs(b)) - Number(isOurs(a)))), [tournaments, tourFilter])
   const flip = (k: keyof typeof tourFilter) => setTourFilter((f) => ({ ...f, [k]: !f[k] }))
@@ -159,6 +160,7 @@ function TeamCalendar({ now }: { now: Date }) {
           <p className="muted">Only you and coach can see this. All times in WIB (UTC+7).</p>
         </div>
         <div className="page-actions">
+          <Link to="/tournaments" className="btn btn--outline">Choose tournaments</Link>
           <button type="button" className="btn btn--outline" onClick={openNew}>
             <Icon name="plus" size={16} strokeWidth={2.4} /><span>Add tournament</span>
           </button>
@@ -193,7 +195,7 @@ function TeamCalendar({ now }: { now: Date }) {
             <span className="cal-dot" aria-hidden="true" />{t.label}
           </button>
         ))}
-        {([['ours', 'Our tournaments'], ['others', 'Other tournaments'], ['skipped', 'Not attending']] as const).map(([k, label]) => (
+        {([['ours', 'Our tournaments'], ['others', 'Other tournaments']] as const).map(([k, label]) => (
           <button key={k} type="button" aria-pressed={tourFilter[k]} className={`cal-filter cal-filter--tour-${k}${tourFilter[k] ? '' : ' is-off'}`} onClick={() => flip(k)}>
             <span className="cal-dot" aria-hidden="true" />{label}
           </button>
@@ -248,7 +250,7 @@ function MonthGrid({ cursor, today, selected, byDay, tours, onPick }: {
                   const last = d === (t.datesTba ? t.startDate : t.endDate ?? t.startDate)
                   return (
                     <span key={t.id} title={tourLabel(t)}
-                      className={`cal-bar${isOurs(t) ? ' cal-bar--ours' : t.direbornStatus === 'not_attending' ? ' cal-bar--skip' : ''}${first ? ' is-start' : ''}${last ? ' is-end' : ''}${t.datesTba ? ' is-tba' : ''}`}>
+                      className={`cal-bar${isOurs(t) ? ' cal-bar--ours' : ''}${first ? ' is-start' : ''}${last ? ' is-end' : ''}${t.datesTba ? ' is-tba' : ''}`}>
                       {first ? `${isOurs(t) ? '🏆 ' : ''}${tourLabel(t)}` : '\u00a0'}
                     </span>
                   )

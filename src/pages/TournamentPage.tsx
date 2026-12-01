@@ -6,8 +6,7 @@ import { useTournamentStore } from '../data/tournamentStore'
 import { useAuth } from '../lib/auth'
 import { countdown, parseDay, todayISO } from '../lib/format'
 import { startISO } from '../lib/schedule'
-import type { DirebornStatus } from '../data/types'
-import { byStage, dateRange, DIREBORN, direbornBadge, matchesFor, nextMatch, STATUS_LABEL, statusOf, type TourMatch } from '../lib/tournaments'
+import { attendingStatus, byStage, dateRange, direbornBadge, isOurs, matchesFor, nextMatch, STATUS_LABEL, statusOf, type TourMatch } from '../lib/tournaments'
 
 const sgt = (time: string) => { const [h, m] = time.split(':').map(Number); return `${String((h + 1) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}` }
 const tone = (m: TourMatch) => (m.w === null ? 'neutral' : m.won === null ? 'neutral' : m.won ? 'win' : 'loss')
@@ -41,10 +40,11 @@ export function TournamentPage({ now }: { now: Date }) {
   const status = statusOf(t, now)
   const today = todayISO(now)
 
-  const setStatus = async (direbornStatus: DirebornStatus) => {
+  const setAttending = async (on: boolean) => {
     setSavingStatus(true)
-    try { await update(t.id, { direbornStatus }) } finally { setSavingStatus(false) }
+    try { await update(t.id, { direbornStatus: attendingStatus(t, on) }) } finally { setSavingStatus(false) }
   }
+  const badge = direbornBadge(t, now)
 
   const onDelete = async () => {
     const withMatches = matches.some((m) => !m.event.source)
@@ -64,7 +64,7 @@ export function TournamentPage({ now }: { now: Date }) {
           <span className="tp-head__eyebrow">
             <span className={`tp-status tp-status--${status}`}>{STATUS_LABEL[status]}</span>
             {dateRange(t)}
-            <span className={`tp-dire tp-dire--${t.direbornStatus}`}>Direborn: {direbornBadge(t, now)}</span>
+            {badge && <span className="tp-dire tp-dire--playing">Direborn · {badge}</span>}
             {t.visibility === 'team' && <span className="badge badge--neutral">Team only</span>}
           </span>
           <h1 className="tp-head__title">{t.name}</h1>
@@ -77,11 +77,13 @@ export function TournamentPage({ now }: { now: Date }) {
         </div>
         <div className="tp-head__side">
           {!t.placement && matches.length === 0 ? (
-            <span className="tp-record">
-              <span className="small">Direborn</span>
-              <b>{direbornBadge(t, now)}</b>
-              <span className="small">{t.direbornStatus === 'watching' ? 'Not decided yet' : t.direbornStatus === 'not_attending' ? 'Not taking part' : 'Matches not out yet'}</span>
-            </span>
+            isOurs(t) ? (
+              <span className="tp-record">
+                <span className="small">Direborn</span>
+                <b>Attending</b>
+                <span className="small">Matches not out yet</span>
+              </span>
+            ) : null
           ) : t.placement ? (
             <span className="tp-place"><span className="small">Direborn finished</span><b>{t.placement}</b></span>
           ) : (
@@ -94,11 +96,9 @@ export function TournamentPage({ now }: { now: Date }) {
         </div>
         {admin && (
           <div className="tp-head__admin">
-            <label className="tp-status-pick">
-              <span>Direborn</span>
-              <select value={t.direbornStatus} disabled={savingStatus} onChange={(e) => void setStatus(e.target.value as DirebornStatus)}>
-                {DIREBORN.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-              </select>
+            <label className="tp-attend">
+              <input type="checkbox" checked={isOurs(t)} disabled={savingStatus} onChange={(e) => void setAttending(e.target.checked)} />
+              <span>Direborn is attending</span>
             </label>
             <button type="button" className="btn btn--light btn--sm" onClick={() => openAdd(next?.date ?? t.startDate, 'tournament', { tournament: t.name, tournamentId: t.id })}>
               <Icon name="plus" size={14} strokeWidth={2.4} /><span>Add match</span>

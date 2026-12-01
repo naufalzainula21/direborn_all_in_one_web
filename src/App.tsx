@@ -10,6 +10,7 @@ import { EventsProvider } from './data/events'
 import { TournamentsProvider } from './data/tournamentStore'
 import { AuthProvider } from './lib/auth'
 import { Calendar } from './pages/Calendar'
+import { ChooseTournaments } from './pages/ChooseTournaments'
 import { Circuit } from './pages/Circuit'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/schedule" element={page(<Schedule now={now} />)} />
             <Route path="/circuit" element={page(<Circuit now={now} />)} />
             <Route path="/calendar" element={page(<Calendar now={now} />)} />
+            <Route path="/tournaments" element={page(<ChooseTournaments now={now} />)} />
             <Route path="/tournaments/:id" element={page(<TournamentPage now={now} />)} />
             <Route path="/login" element={<Login />} />
             <Route path="*" element={<Navigate to="/" replace />} />

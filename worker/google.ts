@@ -243,13 +243,12 @@ export async function runSeed(db: D1Database) {
     await db.prepare('UPDATE tournaments SET sync_pending = 1').run()
     await setState(db, 'migrated_direborn_status', '1')
   }
-  // Once (1 Dec 2026, Naufal): every tournament from December 2026 on is "not attending" for now,
-  // except EPL ones. Only tournaments still on Watching are changed.
-  if (!(await getState(db, 'marked_not_attending_2026_12'))) {
-    await db.prepare(`UPDATE tournaments SET direborn_status = 'not_attending', sync_pending = 1
-      WHERE start_date >= '2026-12-01' AND COALESCE(direborn_status, 'watching') = 'watching' AND name NOT LIKE '%EPL%'
-      AND NOT EXISTS (SELECT 1 FROM events e WHERE e.tournament_id = tournaments.id)`).run()
-    await setState(db, 'marked_not_attending_2026_12', '1')
+  // Once (1 Dec 2026, Naufal: "start from the beginning"): the admin now simply picks the tournaments
+  // Direborn attends. Undo the bulk "not attending" marking and fold "planning" into attending.
+  if (!(await getState(db, 'reset_attending_2026_12_01'))) {
+    await db.prepare("UPDATE tournaments SET direborn_status = 'watching', sync_pending = 1 WHERE direborn_status = 'not_attending'").run()
+    await db.prepare("UPDATE tournaments SET direborn_status = 'registered', sync_pending = 1 WHERE direborn_status = 'planning'").run()
+    await setState(db, 'reset_attending_2026_12_01', '1')
   }
 }
 
@@ -294,15 +293,15 @@ export async function pushRow(env: Env, db: D1Database, id: string): Promise<str
 // ---------- Tournaments ↔ Google: one all-day event spanning the tournament ----------
 
 const TBA_SUFFIX = ' (dates TBA)'
+/** Older titles carried this; it's stripped when reading Google back. */
 const SKIP_SUFFIX = ' (not attending)'
 const OURS_PREFIX = '🏆 Direborn · '
 const OTHER_PREFIX = '👀 '
 
-/** Google title: Direborn's tournaments stand out, the rest of the circuit is muted. */
+/** Google title: tournaments Direborn attends stand out, the rest of the circuit is muted. */
 function tournamentSummary(t: TournamentRow): string {
   const ours = OURS.includes(t.direborn_status ?? 'watching')
-  const skip = t.direborn_status === 'not_attending'
-  return `${ours ? OURS_PREFIX : OTHER_PREFIX}${t.name}${t.dates_tba ? TBA_SUFFIX : ''}${skip ? SKIP_SUFFIX : ''}`
+  return `${ours ? OURS_PREFIX : OTHER_PREFIX}${t.name}${t.dates_tba ? TBA_SUFFIX : ''}`
 }
 
 /** Name back from a Google title, without our prefixes and suffixes. */

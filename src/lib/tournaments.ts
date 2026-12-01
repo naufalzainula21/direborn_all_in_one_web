@@ -105,22 +105,16 @@ export function tournamentOf(e: CalendarEvent, tournaments: Tournament[]): Tourn
 /** Default date for the next match row: the day after the last one. */
 export const nextDay = (iso: string) => addDays(iso, 1)
 
-/** Direborn statuses, in the order they're offered. */
-export const DIREBORN: { id: DirebornStatus; label: string; hint: string }[] = [
-  { id: 'watching', label: 'Watching', hint: 'On the circuit, no decision yet' },
-  { id: 'planning', label: 'Planning to enter', hint: 'We want to sign up or play the qualifier' },
-  { id: 'registered', label: 'Registered', hint: 'Signed up, waiting for the schedule' },
-  { id: 'playing', label: 'Playing', hint: 'Confirmed; set automatically once matches are added' },
-  { id: 'not_attending', label: 'Not attending', hint: 'Skipping it, invite only, or didn’t qualify' },
-]
-export const DIREBORN_LABEL = Object.fromEntries(DIREBORN.map((d) => [d.id, d.label])) as Record<DirebornStatus, string>
-
-/** Direborn's own tournaments: planned, registered or playing. */
+/** Does Direborn attend this tournament? (registered or playing; older "planning" counts too) */
 export const isOurs = (t: Tournament) => t.direbornStatus === 'planning' || t.direbornStatus === 'registered' || t.direbornStatus === 'playing'
 
-/** Short label shown on cards and the tournament page; finished ones show the placing. */
+/** Status to save when the admin switches "Attending" on or off. */
+export const attendingStatus = (t: Pick<Tournament, 'direbornStatus'>, on: boolean): DirebornStatus =>
+  on ? (t.direbornStatus === 'playing' ? 'playing' : 'registered') : 'watching'
+
+/** Label for Direborn's tournaments; empty for the rest of the circuit. */
 export function direbornBadge(t: Tournament, now: Date): string {
   if (t.placement) return `Finished · ${t.placement}`
-  if (t.direbornStatus === 'playing' && statusOf(t, now) === 'finished') return 'Played'
-  return DIREBORN_LABEL[t.direbornStatus]
+  if (!isOurs(t)) return ''
+  return statusOf(t, now) === 'finished' ? 'Played' : 'Attending'
 }

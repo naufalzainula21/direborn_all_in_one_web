@@ -31,7 +31,7 @@ export function Schedule({ now }: { now: Date }) {
   // Cards: Direborn's tournaments that are on now, coming up, or ended in the last 2 weeks.
   const shownTours = byStart.filter((t) => ours(t) && (t.endDate ?? t.startDate) >= addDays(nowISO, -14))
   // The rest of the circuit (only the admin gets these): still to come, not marked "not attending".
-  const laterTours = byStart.filter((t) => !ours(t) && t.direbornStatus !== 'not_attending' && (t.endDate ?? t.startDate) >= nowISO)
+  const laterTours = byStart.filter((t) => !ours(t) && (t.endDate ?? t.startDate) >= nowISO)
   const pastTours = byStart.filter((t) => ours(t) && (t.endDate ?? t.startDate) < addDays(nowISO, -14)).reverse().slice(0, 8)
   const today = todayISO(now)
   const list = upcomingEvents(events, series, now)
@@ -94,7 +94,7 @@ export function Schedule({ now }: { now: Date }) {
                     <span className={`tp-status tp-status--${st}`}>{STATUS_LABEL[st]}</span>
                     <span className="small muted">{dateRange(t)}</span>
                   </span>
-                  <span className={`tp-dire tp-dire--${t.direbornStatus}`}>{direbornBadge(t, now)}</span>
+                  {direbornBadge(t, now) && <span className="tp-dire tp-dire--playing">{direbornBadge(t, now)}</span>}
                   <span className="tp-card__name">{t.name}</span>
                   <span className="small muted">
                     {[t.format, t.prize && `${t.prize} prize`].filter(Boolean).join(' · ') || `${ms.length} match${ms.length === 1 ? '' : 'es'}`}
@@ -102,7 +102,7 @@ export function Schedule({ now }: { now: Date }) {
                   <span className="tp-card__foot">
                     {t.placement ? <span><b>{t.placement}</b></span>
                       : nm ? <span>Next: <b>vs {nm.opp}</b> · {parseDay(nm.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{nm.time !== 'TBD' ? ` ${nm.time}` : ''}</span>
-                        : <span className="muted">{played.length ? `${played.filter((m) => m.won).length}W – ${played.filter((m) => m.won === false).length}L` : t.direbornStatus === 'planning' ? 'Not signed up yet' : 'Matches TBA'}</span>}
+                        : <span className="muted">{played.length ? `${played.filter((m) => m.won).length}W – ${played.filter((m) => m.won === false).length}L` : 'Matches TBA'}</span>}
                     <span className="tp-card__go">Full schedule →</span>
                   </span>
                 </Link>
@@ -116,7 +116,7 @@ export function Schedule({ now }: { now: Date }) {
         <section className="section">
           <div className="tp-section-head">
             <h2 className="section__label">Other tournaments on the circuit</h2>
-            <span className="small muted">Only you and coach see these. Open one to mark if Direborn is in it.</span>
+            <span className="small muted">Only you and coach see these. <Link to="/tournaments" className="text-link">Choose which ones Direborn attends →</Link></span>
           </div>
           <ul className="rows rows--boxed">
             {(allLater ? laterTours : laterTours.slice(0, 6)).map((t) => (
@@ -124,7 +124,6 @@ export function Schedule({ now }: { now: Date }) {
                 <Link to={`/tournaments/${t.id}`} className="row row--tight tp-later">
                   <span className="tp-later__date">{dateRange(t)}</span>
                   <span className="row__name">{t.name}</span>
-                  <span className={`tp-dire tp-dire--${t.direbornStatus} tp-later__badge`}>{direbornBadge(t, now)}</span>
                 </Link>
               </li>
             ))}
