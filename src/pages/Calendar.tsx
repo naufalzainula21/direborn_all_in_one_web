@@ -31,6 +31,32 @@ function tournamentsByDay(list: Tournament[]): TourMap {
   return m
 }
 
+/** A tournament's piece within one week: columns 0–6, and which row (lane) it sits on. */
+interface Segment { t: Tournament; s: number; e: number; lane: number; contL: boolean; contR: boolean }
+const MAX_LANES = 3
+
+/**
+ * Lay out the tournaments that touch a week as bars, Google Calendar style:
+ * each keeps one row for the whole week, Direborn's first, then by start date.
+ * TBA tournaments only take their first day.
+ */
+function weekSegments(weekStart: string, list: Tournament[]): Segment[] {
+  const weekEnd = addDays(weekStart, 6)
+  const col = (d: string) => Math.round((parseDay(d).getTime() - parseDay(weekStart).getTime()) / 86_400_000)
+  const segs = list
+    .map((t) => ({ t, last: t.datesTba ? t.startDate : t.endDate ?? t.startDate }))
+    .filter(({ t, last }) => t.startDate <= weekEnd && last >= weekStart)
+    .sort((a, b) => Number(isOurs(b.t)) - Number(isOurs(a.t)) || a.t.startDate.localeCompare(b.t.startDate) || b.last.localeCompare(a.last))
+  const laneEnds: number[] = []
+  return segs.map(({ t, last }) => {
+    const s = Math.max(0, col(t.startDate))
+    const e = Math.min(6, col(last))
+    let lane = laneEnds.findIndex((end) => end < s)
+    if (lane === -1) { lane = laneEnds.length; laneEnds.push(e) } else laneEnds[lane] = e
+    return { t, s, e, lane, contL: t.startDate < weekStart, contR: last > weekEnd }
+  })
+}
+
 const tourLabel = (t: Tournament) => (t.datesTba ? `${t.name} (dates TBA)` : t.name)
 
 /** Tournaments on a day, each with a quick "Attending" switch. */
@@ -45,18 +71,22 @@ function TourRows({ list }: { list: Tournament[] }) {
   }
   return (
     <ul className="cal-tours">
-      {list.map((t) => (
-        <li key={t.id} className={`cal-tour-row${isOurs(t) ? ' is-ours' : ''}${t.datesTba ? ' is-tba' : ''}`}>
-          <Link to={`/tournaments/${t.id}`} className="cal-tour-row__main">
-            <span className="cal-tour-row__name">{t.name}</span>
-            <span className="small muted">{t.datesTba ? 'Dates not announced' : dateRange(t)}</span>
-          </Link>
-          <label className="attend-toggle">
-            <input type="checkbox" checked={pending[t.id] ?? isOurs(t)} onChange={(e) => void set(t, e.target.checked)} />
-            <span>Attending</span>
-          </label>
-        </li>
-      ))}
+      {list.map((t) => {
+        const on = pending[t.id] ?? isOurs(t)
+        return (
+          <li key={t.id} className={`cal-tour-row${on ? ' is-ours' : ''}${t.datesTba ? ' is-tba' : ''}`}>
+            <Link to={`/tournaments/${t.id}`} className="cal-tour-row__name">{t.name}</Link>
+            <span className="cal-tour-row__foot">
+              <span className="small muted">{t.datesTba ? 'Dates not announced' : dateRange(t)}</span>
+              <label className="mini-switch">
+                <input type="checkbox" role="switch" checked={on} onChange={(e) => void set(t, e.target.checked)} aria-label={`Direborn attends ${t.name}`} />
+                <span className="mini-switch__track" aria-hidden="true"><span className="mini-switch__thumb" /></span>
+                <span className="mini-switch__label">{on ? 'Attending' : 'Attend'}</span>
+              </label>
+            </span>
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -117,10 +147,11 @@ function TeamCalendar({ now }: { now: Date }) {
   const { allEvents, openAdd, openEvent, source } = useEvents()
   const { openNew, tournaments } = useTournamentStore()
   const [tourFilter, setTourFilter] = useState({ ours: true, others: true })
-  const tours = useMemo(() => tournamentsByDay(tournaments
+  const shownTours = useMemo(() => tournaments
     .filter((t) => (isOurs(t) ? tourFilter.ours : tourFilter.others))
     // Direborn's first, so they're never hidden behind "+n more".
-    .sort((a, b) => Number(isOurs(b)) - Number(isOurs(a)))), [tournaments, tourFilter])
+    .sort((a, b) => Number(isOurs(b)) - Number(isOurs(a))), [tournaments, tourFilter])
+  const tours = useMemo(() => tournamentsByDay(shownTours), [shownTours])
   const flip = (k: keyof typeof tourFilter) => setTourFilter((f) => ({ ...f, [k]: !f[k] }))
   const today = todayISO(now)
   const [view, setView] = useState<View>('month')
@@ -204,8 +235,8 @@ function TeamCalendar({ now }: { now: Date }) {
 
       <div className={`cal-layout${view === 'month' ? '' : ' cal-layout--single'}`}>
         <div className="cal-main">
-          {view === 'month' && <MonthGrid cursor={cursor} today={today} selected={selected} byDay={byDay} tours={tours} onPick={pick} />}
-          {view === 'week' && <WeekView start={weekStart} today={today} byDay={byDay} tours={tours} onOpen={openEvent} onAdd={(d) => openAdd(d, 'scrim')} />}
+          {view === 'month' && <MonthGrid cursor={cursor} today={today} selected={selected} byDay={byDay} tourList={shownTours} onPick={pick} />}
+          {view === 'week' && <WeekView start={weekStart} today={today} byDay={byDay} tourList={shownTours} onOpen={openEvent} onAdd={(d) => openAdd(d, 'scrim')} />}
           {view === 'list' && <ListView from={cursor} today={today} byDay={byDay} tours={tours} onOpen={openEvent} />}
         </div>
         {view === 'month' && (
@@ -220,57 +251,66 @@ function TeamCalendar({ now }: { now: Date }) {
   )
 }
 
-function MonthGrid({ cursor, today, selected, byDay, tours, onPick }: {
-  cursor: string; today: string; selected: string; byDay: Map<string, CalendarEvent[]>; tours: TourMap; onPick: (iso: string) => void
+function MonthGrid({ cursor, today, selected, byDay, tourList, onPick }: {
+  cursor: string; today: string; selected: string; byDay: Map<string, CalendarEvent[]>; tourList: Tournament[]; onPick: (iso: string) => void
 }) {
   const first = `${cursor.slice(0, 7)}-01`
   const last = addDays(addMonths(first, 1), -1)
   const start = mondayOf(first)
   const end = addDays(mondayOf(last), 6)
-  const days: string[] = []
-  for (let d = start; d <= end; d = addDays(d, 1)) days.push(d)
+  const weeks: string[] = []
+  for (let w = start; w <= end; w = addDays(w, 7)) weeks.push(w)
   const month = cursor.slice(0, 7)
 
   return (
     <div className="cal-month card">
       <div className="cal-month__dow" aria-hidden="true">{DOW.map((d) => <span key={d}>{d}</span>)}</div>
       <div className="cal-month__grid">
-        {days.map((d) => {
-          const list = byDay.get(d) ?? []
-          const dayTours = tours.get(d) ?? []
-          const out = !d.startsWith(month)
-          const cls = ['cal-cell', out && 'is-out', d === today && 'is-today', d === selected && 'is-selected'].filter(Boolean).join(' ')
+        {weeks.map((w) => {
+          const segs = weekSegments(w, tourList)
+          const shown = segs.filter((g) => g.lane < MAX_LANES)
+          const lanes = Math.min(MAX_LANES, segs.reduce((m, g) => Math.max(m, g.lane + 1), 0))
           return (
-            <button key={d} type="button" className={cls} onClick={() => onPick(d)} aria-pressed={d === selected}
-              aria-label={`${longDay(d)}${list.length ? `, ${list.length} event${list.length > 1 ? 's' : ''}` : ''}`}>
-              <span className="cal-cell__num">{parseDay(d).getDate()}</span>
-              <span className="cal-cell__chips">
-                {dayTours.slice(0, 2).map((t) => {
-                  const first = d === t.startDate || parseDay(d).getDay() === 1 // name on the first day and each Monday
-                  const last = d === (t.datesTba ? t.startDate : t.endDate ?? t.startDate)
-                  return (
-                    <span key={t.id} title={tourLabel(t)}
-                      className={`cal-bar${isOurs(t) ? ' cal-bar--ours' : ''}${first ? ' is-start' : ''}${last ? ' is-end' : ''}${t.datesTba ? ' is-tba' : ''}`}>
-                      {first ? tourLabel(t) : '\u00a0'}
+            <div key={w} className="cal-wk" style={{ ['--lanes' as string]: lanes }}>
+              {Array.from({ length: 7 }, (_, i) => addDays(w, i)).map((d, i) => {
+                const list = byDay.get(d) ?? []
+                const hidden = segs.filter((g) => g.lane >= MAX_LANES && g.s <= i && g.e >= i).length
+                const dayTours = segs.filter((g) => g.s <= i && g.e >= i).length
+                const out = !d.startsWith(month)
+                const cls = ['cal-cell', out && 'is-out', d === today && 'is-today', d === selected && 'is-selected'].filter(Boolean).join(' ')
+                return (
+                  <button key={d} type="button" className={cls} onClick={() => onPick(d)} aria-pressed={d === selected}
+                    aria-label={`${longDay(d)}${dayTours ? `, ${dayTours} tournament${dayTours > 1 ? 's' : ''}` : ''}${list.length ? `, ${list.length} event${list.length > 1 ? 's' : ''}` : ''}`}>
+                    <span className="cal-cell__num">{parseDay(d).getDate()}</span>
+                    <span className="cal-cell__chips">
+                      {hidden > 0 && <span className="cal-chip cal-chip--more">+{hidden} more tournament{hidden > 1 ? 's' : ''}</span>}
+                      {list.slice(0, 3).map((e) => (
+                        <span key={e.id} className={`cal-chip cal-chip--${e.type}`}>
+                          {e.time !== 'TBD' && <b>{e.time}</b>} {nameOf(e)}
+                        </span>
+                      ))}
+                      {list.length > 3 && <span className="cal-chip cal-chip--more">+{list.length - 3} more</span>}
                     </span>
-                  )
-                })}
-                {dayTours.length > 2 && <span className="cal-chip cal-chip--more">+{dayTours.length - 2} tournaments</span>}
-                {list.slice(0, 3).map((e) => (
-                  <span key={e.id} className={`cal-chip cal-chip--${e.type}`}>
-                    {e.time !== 'TBD' && <b>{e.time}</b>} {nameOf(e)}
-                  </span>
-                ))}
-                {list.length > 3 && <span className="cal-chip cal-chip--more">+{list.length - 3} more</span>}
-              </span>
-              {(list.length > 0 || dayTours.length > 0) && (
-                <span className="cal-cell__dots" aria-hidden="true">
-                  {dayTours.some(isOurs) && <span className="cal-dot cal-dot--tour-ours" />}
-                  {dayTours.some((t) => !isOurs(t)) && <span className="cal-dot cal-dot--tour" />}
-                  {list.slice(0, 3).map((e) => <span key={e.id} className={`cal-dot cal-dot--${e.type}`} />)}
-                </span>
+                    {list.length > 0 && (
+                      <span className="cal-cell__dots" aria-hidden="true">
+                        {list.slice(0, 3).map((e) => <span key={e.id} className={`cal-dot cal-dot--${e.type}`} />)}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+              {shown.length > 0 && (
+                <div className="cal-wk__bars">
+                  {shown.map((g) => (
+                    <Link key={g.t.id} to={`/tournaments/${g.t.id}`} title={`${tourLabel(g.t)} · ${dateRange(g.t)}`}
+                      className={`cal-span${isOurs(g.t) ? ' cal-span--ours' : ''}${g.t.datesTba ? ' is-tba' : ''}${g.contL ? ' cont-l' : ''}${g.contR ? ' cont-r' : ''}`}
+                      style={{ gridColumn: `${g.s + 1} / ${g.e + 2}`, gridRow: g.lane + 1 }}>
+                      <span className="cal-span__text">{tourLabel(g.t)}</span>
+                    </Link>
+                  ))}
+                </div>
               )}
-            </button>
+            </div>
           )
         })}
       </div>
@@ -319,28 +359,45 @@ function DayPanel({ day, today, events, tours, onOpen, onAdd }: {
   )
 }
 
-function WeekView({ start, today, byDay, tours, onOpen, onAdd }: {
-  start: string; today: string; byDay: Map<string, CalendarEvent[]>; tours: TourMap; onOpen: (e: CalendarEvent) => void; onAdd: (d: string) => void
+function WeekView({ start, today, byDay, tourList, onOpen, onAdd }: {
+  start: string; today: string; byDay: Map<string, CalendarEvent[]>; tourList: Tournament[]; onOpen: (e: CalendarEvent) => void; onAdd: (d: string) => void
 }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
+  const segs = weekSegments(start, tourList)
   return (
-    <div className="cal-week">
-      {days.map((d) => {
-        const list = byDay.get(d) ?? []
-        return (
-          <section key={d} className={`cal-week__day card${d === today ? ' is-today' : ''}`}>
-            <header className="cal-week__head">
-              <span><span className="cal-week__dow">{d === today ? 'Today' : parseDay(d).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
-                <span className="cal-week__num">{parseDay(d).getDate()}</span></span>
-              <button type="button" className="icon-btn" aria-label={`Add on ${longDay(d)}`} onClick={() => onAdd(d)}><Icon name="plus" size={16} /></button>
-            </header>
-            <TourRows list={tours.get(d) ?? []} />
-            {list.length ? <ul className="cal-events">{list.map((e) => <EventRow key={e.id} e={e} onOpen={onOpen} />)}</ul>
-              : !(tours.get(d) ?? []).length && <p className="muted small cal-empty">Free</p>}
-          </section>
-        )
-      })}
-    </div>
+    <>
+      {segs.length > 0 && (
+        <section className="cal-weektours card" aria-label="Tournaments this week">
+          <h3 className="cal-weektours__title">Tournaments this week</h3>
+          <ul className="cal-weektours__list">
+            {segs.map(({ t }) => (
+              <li key={t.id}>
+                <Link to={`/tournaments/${t.id}`} className={`cal-weektour${isOurs(t) ? ' is-ours' : ''}${t.datesTba ? ' is-tba' : ''}`}>
+                  <span className="cal-weektour__name">{t.name}</span>
+                  <span className="cal-weektour__date">{t.datesTba ? 'Dates TBA' : dateRange(t)}{isOurs(t) ? ' · Attending' : ''}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <div className="cal-week">
+        {days.map((d) => {
+          const list = byDay.get(d) ?? []
+          return (
+            <section key={d} className={`cal-week__day card${d === today ? ' is-today' : ''}`}>
+              <header className="cal-week__head">
+                <span><span className="cal-week__dow">{d === today ? 'Today' : parseDay(d).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                  <span className="cal-week__num">{parseDay(d).getDate()}</span></span>
+                <button type="button" className="icon-btn" aria-label={`Add on ${longDay(d)}`} onClick={() => onAdd(d)}><Icon name="plus" size={16} /></button>
+              </header>
+              {list.length ? <ul className="cal-events">{list.map((e) => <EventRow key={e.id} e={e} onOpen={onOpen} />)}</ul>
+                : <p className="muted small cal-empty">No matches or practice</p>}
+            </section>
+          )
+        })}
+      </div>
+    </>
   )
 }
 
