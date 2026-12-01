@@ -4,7 +4,7 @@ import { BackHome } from '../components/BackHome'
 import { Icon } from '../components/Icon'
 import { useEvents } from '../data/events'
 import { useTournamentStore } from '../data/tournamentStore'
-import { dateRange, matchesFor, nextMatch, STATUS_LABEL, statusOf } from '../lib/tournaments'
+import { dateRange, direbornBadge, isOurs, matchesFor, nextMatch, STATUS_LABEL, statusOf } from '../lib/tournaments'
 import { CONFIDENCE_LABEL } from '../data/upcoming'
 import type { CalendarEvent } from '../data/types'
 import { upcomingEvents } from '../lib/board'
@@ -27,11 +27,12 @@ export function Schedule({ now }: { now: Date }) {
   const nowISO = todayISO(now)
   const [allLater, setAllLater] = useState(false)
   const byStart = [...tournaments].sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name))
-  // Cards: on now, ended in the last 2 weeks, or starting within 45 days (dated ones).
-  const shownTours = byStart.filter((t) => (t.endDate ?? t.startDate) >= addDays(nowISO, -14) && t.startDate <= addDays(nowISO, 45) && !t.datesTba)
-  // Everything later goes in a compact list.
-  const laterTours = byStart.filter((t) => !shownTours.includes(t) && (t.endDate ?? t.startDate) >= nowISO)
-  const pastTours = byStart.filter((t) => (t.endDate ?? t.startDate) < addDays(nowISO, -14)).reverse().slice(0, 8)
+  const ours = (t: (typeof tournaments)[number]) => isOurs(t) || !!t.placement || matchesFor(t, events, series).length > 0
+  // Cards: Direborn's tournaments that are on now, coming up, or ended in the last 2 weeks.
+  const shownTours = byStart.filter((t) => ours(t) && (t.endDate ?? t.startDate) >= addDays(nowISO, -14))
+  // The rest of the circuit (only the admin gets these): still to come, not marked "not attending".
+  const laterTours = byStart.filter((t) => !ours(t) && t.direbornStatus !== 'not_attending' && (t.endDate ?? t.startDate) >= nowISO)
+  const pastTours = byStart.filter((t) => ours(t) && (t.endDate ?? t.startDate) < addDays(nowISO, -14)).reverse().slice(0, 8)
   const today = todayISO(now)
   const list = upcomingEvents(events, series, now)
   const next = list[0]
@@ -80,7 +81,7 @@ export function Schedule({ now }: { now: Date }) {
 
       {shownTours.length > 0 && (
         <section className="section">
-          <h2 className="section__label">Tournaments</h2>
+          <h2 className="section__label">Our tournaments</h2>
           <div className="tp-cards">
             {shownTours.map((t) => {
               const ms = matchesFor(t, events, series)
@@ -93,6 +94,7 @@ export function Schedule({ now }: { now: Date }) {
                     <span className={`tp-status tp-status--${st}`}>{STATUS_LABEL[st]}</span>
                     <span className="small muted">{dateRange(t)}</span>
                   </span>
+                  <span className={`tp-dire tp-dire--${t.direbornStatus}`}>{direbornBadge(t, now)}</span>
                   <span className="tp-card__name">{t.name}</span>
                   <span className="small muted">
                     {[t.format, t.prize && `${t.prize} prize`].filter(Boolean).join(' · ') || `${ms.length} match${ms.length === 1 ? '' : 'es'}`}
@@ -100,7 +102,7 @@ export function Schedule({ now }: { now: Date }) {
                   <span className="tp-card__foot">
                     {t.placement ? <span><b>{t.placement}</b></span>
                       : nm ? <span>Next: <b>vs {nm.opp}</b> · {parseDay(nm.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{nm.time !== 'TBD' ? ` ${nm.time}` : ''}</span>
-                        : <span className="muted">{played.length ? `${played.filter((m) => m.won).length}W – ${played.filter((m) => m.won === false).length}L` : 'Matches TBA'}</span>}
+                        : <span className="muted">{played.length ? `${played.filter((m) => m.won).length}W – ${played.filter((m) => m.won === false).length}L` : t.direbornStatus === 'planning' ? 'Not signed up yet' : 'Matches TBA'}</span>}
                     <span className="tp-card__go">Full schedule →</span>
                   </span>
                 </Link>
@@ -112,13 +114,17 @@ export function Schedule({ now }: { now: Date }) {
 
       {laterTours.length > 0 && (
         <section className="section">
-          <h2 className="section__label">Later tournaments</h2>
+          <div className="tp-section-head">
+            <h2 className="section__label">Other tournaments on the circuit</h2>
+            <span className="small muted">Only you and coach see these. Open one to mark if Direborn is in it.</span>
+          </div>
           <ul className="rows rows--boxed">
             {(allLater ? laterTours : laterTours.slice(0, 6)).map((t) => (
               <li key={t.id}>
                 <Link to={`/tournaments/${t.id}`} className="row row--tight tp-later">
                   <span className="tp-later__date">{dateRange(t)}</span>
                   <span className="row__name">{t.name}</span>
+                  <span className={`tp-dire tp-dire--${t.direbornStatus} tp-later__badge`}>{direbornBadge(t, now)}</span>
                 </Link>
               </li>
             ))}
@@ -181,7 +187,7 @@ export function Schedule({ now }: { now: Date }) {
 
       {pastTours.length > 0 && (
         <section className="section">
-          <h2 className="section__label">Earlier tournaments</h2>
+          <h2 className="section__label">Earlier Direborn tournaments</h2>
           <ul className="rows rows--boxed">
             {pastTours.map((t) => (
               <li key={t.id}>

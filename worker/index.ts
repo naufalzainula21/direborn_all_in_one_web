@@ -19,7 +19,7 @@
  * syncs now, and a cron trigger syncs every 5 minutes.
  */
 
-import { type D1Database, type Env, type EventRow, minutesOf, type TournamentRow, visibilityOf } from './shared'
+import { type D1Database, DIREBORN_STATUSES, type Env, type EventRow, minutesOf, PUBLIC_STATUSES, type TournamentRow, visibilityOf } from './shared'
 import { googleStatus, pushDelete, pushRow, pushTournament, runSeed, runSync, SYNC_MIGRATIONS, SYNC_SCHEMA } from './google'
 
 import { TYPES } from './shared'
@@ -123,6 +123,7 @@ function toTournament(t: TournamentRow) {
     ...(t.notes ? { notes: t.notes } : {}),
     ...(t.placement ? { placement: t.placement } : {}),
     ...(t.dates_tba ? { datesTba: true } : {}),
+    direbornStatus: t.direborn_status ?? 'watching',
     visibility: t.visibility === 'team' ? 'team' : 'public',
   }
 }
@@ -416,6 +417,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       'INSERT INTO events (id, date, time, type, title, detail, opponent, status, notes, visibility, duration_min, tournament_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(newId, parsed.date, parsed.time, parsed.type, parsed.title, parsed.detail, parsed.opponent, parsed.status, parsed.notes, parsed.visibility, parsed.duration_min, parsed.tournament_id ?? null).run()
     await pushRow(env, env.DB, newId) // to Google; on failure it's retried by the next sync
+    if (parsed.tournament_id) await markPlaying(env, env.DB, parsed.tournament_id)
     return json({ event: toEvent({ id: newId, ...parsed }) }, 201)
   }
 
@@ -512,6 +514,10 @@ function parseTournament(b: Record<string, unknown>, partial: boolean): Partial<
     out.visibility = b.visibility
   }
   if ('datesTba' in b) out.dates_tba = b.datesTba ? 1 : 0
+  if ('direbornStatus' in b) {
+    if (!DIREBORN_STATUSES.includes(b.direbornStatus as (typeof DIREBORN_STATUSES)[number])) return 'Unknown Direborn status.'
+    out.direborn_status = b.direbornStatus as string
+  }
   if (out.start_date && out.end_date && out.end_date < out.start_date) return 'End date is before the start date.'
   return out
 }
@@ -554,7 +560,16 @@ async function insertMatches(env: Env, db: D1Database, t: TournamentRow, matches
     ids.push(id)
   }
   for (const id of ids) await pushRow(env, db, id) // to Google; failures retry on the next sync
+  if (ids.length) await markPlaying(env, db, t.id)
   return ids
+}
+
+/** A tournament with Direborn matches is one Direborn plays in. */
+async function markPlaying(env: Env, db: D1Database, tournamentId: string) {
+  const { meta } = await db.prepare(
+    "UPDATE tournaments SET direborn_status = 'playing' WHERE id = ? AND COALESCE(direborn_status, 'watching') != 'playing'",
+  ).bind(tournamentId).run()
+  if (meta.changes) await pushTournament(env, db, tournamentId)
 }
 
 async function handleTournaments(request: Request, env: Env, db: D1Database, id: string | undefined): Promise<Response> {
@@ -563,7 +578,9 @@ async function handleTournaments(request: Request, env: Env, db: D1Database, id:
 
   if (request.method === 'GET' && !id) {
     const { results } = await db.prepare(
-      `SELECT * FROM tournaments ${admin ? '' : "WHERE visibility = 'public'"} ORDER BY start_date DESC LIMIT 300`,
+      // Visitors only see tournaments Direborn has entered; the admin sees the whole circuit.
+      `SELECT * FROM tournaments ${admin ? '' : `WHERE visibility = 'public' AND (direborn_status IN (${PUBLIC_STATUSES.map((s) => `'${s}'`).join(', ')})
+        OR placement IS NOT NULL OR EXISTS (SELECT 1 FROM events e WHERE e.tournament_id = tournaments.id))`} ORDER BY start_date DESC LIMIT 300`,
     ).all<TournamentRow>()
     return json({ tournaments: results.map(toTournament) })
   }
@@ -582,11 +599,11 @@ async function handleTournaments(request: Request, env: Env, db: D1Database, id:
     if (typeof matches === 'string') return error(400, matches)
     const t = {
       id: crypto.randomUUID(), end_date: null, format: null, prize: null, location: null, link: null, notes: null, placement: null,
-      visibility: 'public', ...fields,
+      visibility: 'public', direborn_status: 'registered', ...fields,
     } as TournamentRow
     await db.prepare(
-      'INSERT INTO tournaments (id, name, start_date, end_date, format, prize, location, link, notes, placement, visibility, dates_tba) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(t.id, t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0).run()
+      'INSERT INTO tournaments (id, name, start_date, end_date, format, prize, location, link, notes, placement, visibility, dates_tba, direborn_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(t.id, t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0, t.direborn_status).run()
     await insertMatches(env, db, t, matches)
     await pushTournament(env, db, t.id)
     return json({ tournament: toTournament(t) }, 201)
@@ -604,8 +621,8 @@ async function handleTournaments(request: Request, env: Env, db: D1Database, id:
     const t = { ...old, ...fields } as TournamentRow
     if (t.end_date && t.end_date < t.start_date) return error(400, 'End date is before the start date.')
     await db.prepare(
-      'UPDATE tournaments SET name = ?, start_date = ?, end_date = ?, format = ?, prize = ?, location = ?, link = ?, notes = ?, placement = ?, visibility = ?, dates_tba = ? WHERE id = ?',
-    ).bind(t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0, id).run()
+      'UPDATE tournaments SET name = ?, start_date = ?, end_date = ?, format = ?, prize = ?, location = ?, link = ?, notes = ?, placement = ?, visibility = ?, dates_tba = ?, direborn_status = ? WHERE id = ?',
+    ).bind(t.name, t.start_date, t.end_date, t.format, t.prize, t.location, t.link, t.notes, t.placement, t.visibility, t.dates_tba ?? 0, t.direborn_status ?? 'watching', id).run()
     await pushTournament(env, db, id)
     // Renaming or hiding the tournament carries over to its matches.
     if (t.name !== old.name || t.visibility !== old.visibility) {

@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, type MatchInput } from '../../data/api'
 import { useTournamentStore } from '../../data/tournamentStore'
-import type { Tournament } from '../../data/types'
+import type { DirebornStatus, Tournament } from '../../data/types'
 import { todayISO } from '../../lib/format'
-import { nextDay } from '../../lib/tournaments'
+import { DIREBORN, nextDay } from '../../lib/tournaments'
 
 const FORMATS = ['Bo1', 'Bo2', 'Bo3', 'Bo5']
 const STAGES = [
@@ -15,7 +15,7 @@ const STAGES = [
 interface Row extends MatchInput { tbd: boolean; rid: number }
 interface Info {
   name: string; startDate: string; endDate: string; format: string; prize: string
-  location: string; link: string; notes: string; placement: string; isPublic: boolean
+  location: string; link: string; notes: string; placement: string; isPublic: boolean; status: DirebornStatus
 }
 
 let rowSeq = 0
@@ -28,6 +28,7 @@ const infoFrom = (t?: Tournament): Info => ({
   name: t?.name ?? '', startDate: t?.startDate ?? todayISO(new Date()), endDate: t?.endDate ?? '',
   format: t?.format ?? '', prize: t?.prize ?? '', location: t?.location ?? '', link: t?.link ?? '',
   notes: t?.notes ?? '', placement: t?.placement ?? '', isPublic: (t?.visibility ?? 'public') === 'public',
+  status: t?.direbornStatus ?? 'registered',
 })
 
 /** Add a tournament with all its matches at once, or edit one (and add more matches). */
@@ -95,6 +96,7 @@ export function TournamentDialog() {
       name: info.name.trim(), startDate: info.startDate, endDate: info.endDate || undefined,
       format: info.format.trim(), prize: info.prize.trim(), location: info.location.trim(), link: info.link.trim(),
       notes: info.notes.trim(), placement: info.placement.trim(), visibility: info.isPublic ? 'public' as const : 'team' as const,
+      direbornStatus: rows.length ? 'playing' as const : info.status,
       matches: rows.map((r) => ({ date: r.date, time: r.tbd ? 'TBD' : r.time, stage: r.stage.trim(), opponent: r.opponent.trim(), format: r.format })),
     }
     try {
@@ -130,6 +132,19 @@ export function TournamentDialog() {
               maxLength={100} aria-invalid={!!errors.name} aria-describedby={errors.name ? id('name-err') : undefined} />
             {fieldErr('name')}
           </div>
+          <fieldset className="field status-pick">
+            <legend className="field__label">Is Direborn in it?</legend>
+            <div className="status-pick__grid">
+              {DIREBORN.map((d) => (
+                <label key={d.id} className={`status-opt status-opt--${d.id}${info.status === d.id ? ' is-active' : ''}`}>
+                  <input type="radio" name={id('status')} value={d.id} checked={info.status === d.id} onChange={() => setI('status', d.id)} />
+                  <span className="status-opt__label">{d.label}</span>
+                  <span className="status-opt__hint">{d.hint}</span>
+                </label>
+              ))}
+            </div>
+            {rows.length > 0 && info.status !== 'playing' && <span className="small muted">Adding matches marks it as Playing.</span>}
+          </fieldset>
           <div className="field-row">
             <div className="field">
               <label className="field__label" htmlFor={id('start')}>First day</label>

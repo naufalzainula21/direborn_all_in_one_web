@@ -16,7 +16,7 @@
  * - Events created in Google Calendar come in as public "Team event"s; the
  *   admin can switch one to team-only in the app.
  */
-import { type D1Database, type Env, type EventRow, minutesOf, type TournamentRow, TYPES, visibilityOf } from './shared'
+import { type D1Database, type Env, type EventRow, minutesOf, OURS, type TournamentRow, TYPES, visibilityOf } from './shared'
 import { seedTournaments } from './seed'
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar'
@@ -229,11 +229,21 @@ export const SYNC_MIGRATIONS = [
   'ALTER TABLE tournaments ADD COLUMN google_id TEXT',
   'ALTER TABLE tournaments ADD COLUMN google_updated TEXT',
   'ALTER TABLE tournaments ADD COLUMN sync_pending INTEGER',
+  'ALTER TABLE tournaments ADD COLUMN direborn_status TEXT',
 ]
 
 /** Load the 2026–2028 tournament list once (see seed.ts). */
-export const runSeed = (db: D1Database) =>
-  seedTournaments(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
+export async function runSeed(db: D1Database) {
+  await seedTournaments(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
+  // Once (1 Dec 2026): give every tournament a Direborn status, and resend them to Google with the new titles.
+  if (!(await getState(db, 'migrated_direborn_status'))) {
+    await db.prepare(`UPDATE tournaments SET direborn_status = CASE
+      WHEN EXISTS (SELECT 1 FROM events e WHERE e.tournament_id = tournaments.id) OR placement IS NOT NULL THEN 'playing'
+      ELSE 'watching' END WHERE direborn_status IS NULL`).run()
+    await db.prepare('UPDATE tournaments SET sync_pending = 1').run()
+    await setState(db, 'migrated_direborn_status', '1')
+  }
+}
 
 async function getState(db: D1Database, key: string): Promise<string | null> {
   const r = await db.prepare('SELECT value FROM sync_state WHERE key = ?').bind(key).first<{ value: string }>()
@@ -276,18 +286,33 @@ export async function pushRow(env: Env, db: D1Database, id: string): Promise<str
 // ---------- Tournaments ↔ Google: one all-day event spanning the tournament ----------
 
 const TBA_SUFFIX = ' (dates TBA)'
+const SKIP_SUFFIX = ' (not attending)'
+const OURS_PREFIX = '🏆 Direborn · '
+const OTHER_PREFIX = '👀 '
+
+/** Google title: Direborn's tournaments stand out, the rest of the circuit is muted. */
+function tournamentSummary(t: TournamentRow): string {
+  const ours = OURS.includes(t.direborn_status ?? 'watching')
+  const skip = t.direborn_status === 'not_attending'
+  return `${ours ? OURS_PREFIX : OTHER_PREFIX}${t.name}${t.dates_tba ? TBA_SUFFIX : ''}${skip ? SKIP_SUFFIX : ''}`
+}
+
+/** Name back from a Google title, without our prefixes and suffixes. */
+const nameFromSummary = (s: string) =>
+  s.replace(/^🏆\s*Direborn\s*·\s*/, '').replace(/^(🏆|👀)\s*/, '').replace(SKIP_SUFFIX, '').replace(TBA_SUFFIX, '').trim()
 
 function tournamentToGoogle(t: TournamentRow) {
   const tba = !!t.dates_tba
   const lastDay = tba ? t.start_date : t.end_date ?? t.start_date
+  const ours = OURS.includes(t.direborn_status ?? 'watching')
   return {
-    summary: `🏆 ${t.name}${tba ? TBA_SUFFIX : ''}`,
+    summary: tournamentSummary(t),
     description: [t.format, t.prize && `Prize pool: ${t.prize}`, t.location, t.link, t.notes].filter(Boolean).join('\n'),
     start: { date: t.start_date, dateTime: null },
     end: { date: addDay(lastDay), dateTime: null },
-    colorId: '5',
+    colorId: ours ? '11' : '8', // tomato for Direborn's, graphite for the rest
     transparency: 'transparent', // shows as "free", so it doesn't block the day
-    extendedProperties: { private: { kind: 'tournament', direbornTournamentId: t.id } },
+    extendedProperties: { private: { kind: 'tournament', direbornTournamentId: t.id, direbornStatus: t.direborn_status ?? 'watching' } },
   }
 }
 
@@ -327,8 +352,8 @@ async function applyGoogleTournament(db: D1Database, g: GoogleEvent, id: string)
   }
   if (old.google_updated && g.updated && g.updated <= old.google_updated) return false
   if (!g.start?.date) return false
-  const tba = (g.summary ?? '').endsWith(TBA_SUFFIX)
-  const name = (g.summary ?? '').replace(/^🏆\s*/, '').replace(TBA_SUFFIX, '').trim().slice(0, 100) || old.name
+  const tba = (g.summary ?? '').replace(SKIP_SUFFIX, '').endsWith(TBA_SUFFIX)
+  const name = nameFromSummary(g.summary ?? '').slice(0, 100) || old.name
   const start = g.start.date
   const end = g.end?.date ? addDay(g.end.date, -1) : start
   // A TBA tournament is pushed as one day; keep its month range unless it was given real dates.

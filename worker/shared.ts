@@ -65,12 +65,21 @@ export interface TournamentRow {
   visibility: string
   /** 1 = exact dates not announced; the range covers the expected months */
   dates_tba?: number | null
+  /** watching | planning | registered | playing | not_attending */
+  direborn_status?: string | null
   google_id?: string | null
   google_updated?: string | null
   sync_pending?: number | null
 }
 
 export const TYPES = ['tournament', 'scrim', 'practice', 'other'] as const
+
+/** Is Direborn in this tournament? */
+export const DIREBORN_STATUSES = ['watching', 'planning', 'registered', 'playing', 'not_attending'] as const
+/** Statuses where the tournament is Direborn's (bold on the calendar, red in Google). */
+export const OURS = ['planning', 'registered', 'playing']
+/** Statuses visitors can see: things Direborn has actually entered. */
+export const PUBLIC_STATUSES = ['registered', 'playing']
 
 /** Rows saved before visibility existed: matches and team events were public, scrims and practice weren't. */
 export const visibilityOf = (r: Pick<EventRow, 'type' | 'visibility'>) =>

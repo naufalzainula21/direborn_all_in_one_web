@@ -5,10 +5,10 @@ import { Icon } from '../components/Icon'
 import { fetchFeedUrl, fetchGoogleStatus, syncGoogle, type GoogleStatus } from '../data/api'
 import { useEvents, visibilityOf } from '../data/events'
 import { useTournamentStore } from '../data/tournamentStore'
-import type { CalendarEvent, EventType, Tournament } from '../data/types'
+import type { CalendarEvent, DirebornStatus, EventType, Tournament } from '../data/types'
 import { useAuth } from '../lib/auth'
 import { addDays, mondayOf, parseDay, toISODate, todayISO } from '../lib/format'
-import { dateRange } from '../lib/tournaments'
+import { dateRange, DIREBORN, isOurs } from '../lib/tournaments'
 
 type View = 'month' | 'week' | 'list'
 
@@ -33,19 +33,27 @@ function tournamentsByDay(list: Tournament[]): TourMap {
 
 const tourLabel = (t: Tournament) => (t.datesTba ? `${t.name} (dates TBA)` : t.name)
 
+/** Tournaments on a day, each with a quick "is Direborn in it?" switch. */
 function TourRows({ list }: { list: Tournament[] }) {
+  const { update } = useTournamentStore()
+  const [busy, setBusy] = useState('')
   if (!list.length) return null
+  const set = async (t: Tournament, direbornStatus: DirebornStatus) => {
+    setBusy(t.id)
+    try { await update(t.id, { direbornStatus }) } finally { setBusy('') }
+  }
   return (
     <ul className="cal-tours">
       {list.map((t) => (
-        <li key={t.id}>
-          <Link to={`/tournaments/${t.id}`} className={`cal-tour-row${t.datesTba ? ' is-tba' : ''}`}>
-            <span aria-hidden="true">🏆</span>
-            <span className="cal-tour-row__main">
-              <span className="cal-tour-row__name">{t.name}</span>
-              <span className="small muted">{t.datesTba ? 'Dates not announced' : dateRange(t)}</span>
-            </span>
+        <li key={t.id} className={`cal-tour-row${isOurs(t) ? ' is-ours' : ''}${t.direbornStatus === 'not_attending' ? ' is-skip' : ''}${t.datesTba ? ' is-tba' : ''}`}>
+          <Link to={`/tournaments/${t.id}`} className="cal-tour-row__main">
+            <span className="cal-tour-row__name">{isOurs(t) ? '🏆 ' : ''}{t.name}</span>
+            <span className="small muted">{t.datesTba ? 'Dates not announced' : dateRange(t)}</span>
           </Link>
+          <select aria-label={`Is Direborn in ${t.name}?`} value={t.direbornStatus} disabled={busy === t.id}
+            onChange={(e) => void set(t, e.target.value as DirebornStatus)}>
+            {DIREBORN.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+          </select>
         </li>
       ))}
     </ul>
@@ -107,8 +115,12 @@ export function Calendar({ now }: { now: Date }) {
 function TeamCalendar({ now }: { now: Date }) {
   const { allEvents, openAdd, openEvent, source } = useEvents()
   const { openNew, tournaments } = useTournamentStore()
-  const [showTours, setShowTours] = useState(true)
-  const tours = useMemo(() => (showTours ? tournamentsByDay(tournaments) : new Map<string, Tournament[]>()), [tournaments, showTours])
+  const [tourFilter, setTourFilter] = useState({ ours: true, others: true, skipped: false })
+  const tours = useMemo(() => tournamentsByDay(tournaments
+    .filter((t) => (t.direbornStatus === 'not_attending' ? tourFilter.skipped : isOurs(t) ? tourFilter.ours : tourFilter.others))
+    // Direborn's first, so they're never hidden behind "+n more".
+    .sort((a, b) => Number(isOurs(b)) - Number(isOurs(a)))), [tournaments, tourFilter])
+  const flip = (k: keyof typeof tourFilter) => setTourFilter((f) => ({ ...f, [k]: !f[k] }))
   const today = todayISO(now)
   const [view, setView] = useState<View>('month')
   const [cursor, setCursor] = useState(today) // any day inside the shown month / week
@@ -181,9 +193,11 @@ function TeamCalendar({ now }: { now: Date }) {
             <span className="cal-dot" aria-hidden="true" />{t.label}
           </button>
         ))}
-        <button type="button" aria-pressed={showTours} className={`cal-filter cal-filter--tour${showTours ? '' : ' is-off'}`} onClick={() => setShowTours((v) => !v)}>
-          <span className="cal-dot" aria-hidden="true" />Tournaments
-        </button>
+        {([['ours', 'Our tournaments'], ['others', 'Other tournaments'], ['skipped', 'Not attending']] as const).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={tourFilter[k]} className={`cal-filter cal-filter--tour-${k}${tourFilter[k] ? '' : ' is-off'}`} onClick={() => flip(k)}>
+            <span className="cal-dot" aria-hidden="true" />{label}
+          </button>
+        ))}
       </div>
 
       <div className={`cal-layout${view === 'month' ? '' : ' cal-layout--single'}`}>
@@ -234,8 +248,8 @@ function MonthGrid({ cursor, today, selected, byDay, tours, onPick }: {
                   const last = d === (t.datesTba ? t.startDate : t.endDate ?? t.startDate)
                   return (
                     <span key={t.id} title={tourLabel(t)}
-                      className={`cal-bar${first ? ' is-start' : ''}${last ? ' is-end' : ''}${t.datesTba ? ' is-tba' : ''}`}>
-                      {first ? tourLabel(t) : '\u00a0'}
+                      className={`cal-bar${isOurs(t) ? ' cal-bar--ours' : t.direbornStatus === 'not_attending' ? ' cal-bar--skip' : ''}${first ? ' is-start' : ''}${last ? ' is-end' : ''}${t.datesTba ? ' is-tba' : ''}`}>
+                      {first ? `${isOurs(t) ? '🏆 ' : ''}${tourLabel(t)}` : '\u00a0'}
                     </span>
                   )
                 })}
@@ -249,7 +263,8 @@ function MonthGrid({ cursor, today, selected, byDay, tours, onPick }: {
               </span>
               {(list.length > 0 || dayTours.length > 0) && (
                 <span className="cal-cell__dots" aria-hidden="true">
-                  {dayTours.length > 0 && <span className="cal-dot cal-dot--tour" />}
+                  {dayTours.some(isOurs) && <span className="cal-dot cal-dot--tour-ours" />}
+                  {dayTours.some((t) => !isOurs(t)) && <span className="cal-dot cal-dot--tour" />}
                   {list.slice(0, 3).map((e) => <span key={e.id} className={`cal-dot cal-dot--${e.type}`} />)}
                 </span>
               )}

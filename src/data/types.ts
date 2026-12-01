@@ -70,7 +70,10 @@ export interface NextMatch {
   start: string // ISO date-time with offset
 }
 
-/** A tournament Direborn plays in; its matches are 'tournament' events. */
+/** Is Direborn in this tournament? */
+export type DirebornStatus = 'watching' | 'planning' | 'registered' | 'playing' | 'not_attending'
+
+/** A tournament on the circuit; Direborn's matches in it are 'tournament' events. */
 export interface Tournament {
   id: string
   name: string
@@ -86,5 +89,6 @@ export interface Tournament {
   placement?: string
   /** Exact dates not announced; startDate–endDate covers the expected months */
   datesTba?: boolean
+  direbornStatus: DirebornStatus
   visibility: Visibility
 }

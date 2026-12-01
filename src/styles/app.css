@@ -1524,3 +1524,44 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--red); outline-o
 .cal-bar.is-start:not(.is-tba) { position: relative; z-index: 1; overflow: visible; text-overflow: clip; }
 .cal-bar.is-start.is-end:not(.is-tba) { overflow: hidden; text-overflow: ellipsis; }
 .cal-filter--tour .cal-dot, .cal-dot--tour { background: transparent; box-shadow: inset 0 0 0 2px var(--gold); }
+
+/* Direborn status */
+.tp-dire { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 600 12px var(--font-body); background: var(--neutral-bg); color: var(--neutral); white-space: nowrap; }
+.tp-dire--planning { background: #fdf0d5; color: #8a5a00; }
+.tp-dire--registered { background: var(--scrim-bg); color: var(--scrim); }
+.tp-dire--playing { background: var(--red); color: #fff; }
+.tp-dire--not_attending { background: transparent; color: var(--faint); box-shadow: inset 0 0 0 1px var(--border); text-decoration: line-through; }
+.tp-head .tp-dire { background: rgba(255, 255, 255, .15); color: #fff; }
+.tp-head .tp-dire--playing { background: #fff; color: var(--red); }
+.tp-head .tp-dire--not_attending { color: #f6dcdd; box-shadow: none; }
+.tp-status-pick { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; font-size: 13px; color: #f6dcdd; }
+.tp-status-pick select { height: 32px; padding: 0 8px; border-radius: 8px; border: 0; font: 600 13px var(--font-body); color: var(--maroon); background: #fff; }
+.tp-section-head { display: flex; flex-direction: column; gap: 2px; }
+.tp-later__badge { margin-left: auto; }
+
+.status-pick { border: 0; padding: 0; margin: 0; }
+.status-pick__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.status-opt { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; background: var(--surface); }
+.status-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.status-opt__label { font-weight: 600; font-size: 14px; }
+.status-opt__hint { font-size: 11px; color: var(--muted); line-height: 1.3; }
+.status-opt.is-active { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); background: #fff5f5; }
+.status-opt:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: 2px; }
+
+/* Calendar: Direborn's tournaments vs the rest */
+.cal-bar--ours { background: var(--red); color: #fff; }
+.cal-bar--ours.is-tba { background: transparent; color: var(--red); border-color: var(--red); }
+.cal-bar--skip { background: var(--neutral-bg); color: var(--faint); text-decoration: line-through; }
+.cal-filter--tour-ours .cal-dot, .cal-dot--tour-ours { background: var(--red); box-shadow: none; border-radius: 2px; }
+.cal-filter--tour-others .cal-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--gold); }
+.cal-filter--tour-skipped .cal-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--faint); }
+.cal-tour-row { align-items: center; }
+.cal-tour-row__main { flex: 1; text-decoration: none; color: var(--text); }
+.cal-tour-row__main:hover .cal-tour-row__name { text-decoration: underline; }
+.cal-tour-row select { flex: none; max-width: 150px; height: 30px; padding: 0 6px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font: 12px var(--font-body); color: var(--text); }
+.cal-tour-row.is-ours { background: #fff1f1; border-color: #f2c4c6; }
+.cal-tour-row.is-skip { background: transparent; opacity: .7; }
+@media (max-width: 760px) {
+  .tp-later__badge { margin-left: 0; }
+  .cal-tour-row { flex-wrap: wrap; }
+}
