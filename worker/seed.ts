@@ -142,3 +142,36 @@ export async function addPictureDetails(db: D1Database, getState: (k: string) =>
   }
   await setState('picture_details_2026_12_01', '1')
 }
+
+/**
+ * EPL SEA Season 21 group stage, from Jon's "DIREBORN December Schedule"
+ * (posted 6 Dec 2026). Times in WIB (SGT is one hour later). Added once, under
+ * the tournament "EPL SEA Season 21"; a match is skipped if that tournament
+ * already has one on the same day against the same opponent.
+ */
+const EPL21_GROUPS: { date: string; time: string; opponent: string }[] = [
+  { date: '2026-12-08', time: '14:00', opponent: 'Cloud Rising' },
+  { date: '2026-12-09', time: '17:00', opponent: 'Resp Gaming' },
+  { date: '2026-12-10', time: '14:00', opponent: 'Su4 Gaming' },
+  { date: '2026-12-11', time: '11:00', opponent: 'Nemesis Academy' },
+  { date: '2026-12-12', time: '17:00', opponent: 'Execration' },
+  { date: '2026-12-14', time: '11:00', opponent: 'Yangon Galacticos' },
+  { date: '2026-12-15', time: '14:00', opponent: 'Ryvex Esports' },
+]
+
+export async function addEpl21Groups(db: D1Database, getState: (k: string) => Promise<string | null>, setState: (k: string, v: string) => Promise<void>) {
+  if (await getState('epl21_group_stage_2026_12_07')) return
+  const t = await db.prepare("SELECT id, name, visibility FROM tournaments WHERE name = 'EPL SEA Season 21'").first<{ id: string; name: string; visibility: string }>()
+  if (t) {
+    for (const m of EPL21_GROUPS) {
+      await db.prepare(`INSERT INTO events (id, date, time, type, title, detail, opponent, visibility, tournament_id)
+        SELECT ?, ?, ?, 'tournament', ?, ?, ?, ?, ?
+        WHERE NOT EXISTS (SELECT 1 FROM events WHERE date = ? AND lower(COALESCE(opponent, '')) = lower(?)
+          AND (tournament_id = ? OR lower(title) = lower(?)))`)
+        .bind(`epl21-gs-${m.date}`, m.date, m.time, t.name, `Group stage vs ${m.opponent} · Bo3`, m.opponent, t.visibility, t.id,
+          m.date, m.opponent, t.id, t.name).run()
+    }
+    await db.prepare("UPDATE tournaments SET direborn_status = 'playing', sync_pending = 1 WHERE id = ? AND direborn_status != 'playing'").bind(t.id).run()
+  }
+  await setState('epl21_group_stage_2026_12_07', '1')
+}

@@ -75,7 +75,7 @@ let schemaReady: Promise<unknown> | null = null
  * version matches, start-up costs one query instead of ~30 (Cloudflare's free
  * plan allows only 50 database calls per request).
  */
-const SCHEMA_VERSION = '2026-12-01d'
+const SCHEMA_VERSION = '2026-12-07a'
 
 function ensureSchema(db: D1Database) {
   schemaReady ??= (async () => {
