@@ -175,3 +175,22 @@ export async function addEpl21Groups(db: D1Database, getState: (k: string) => Pr
   }
   await setState('epl21_group_stage_2026_12_07', '1')
 }
+
+/**
+ * Naufal, 7 Dec 2026: drop the long "EPL SEA Season 21" bar (8–27 Dec) and show
+ * the playoffs (25–27 Dec) instead. The group stage matches stay as matches
+ * (no longer linked to a tournament); the old bar is removed from Google too.
+ */
+export async function splitEpl21(db: D1Database, getState: (k: string) => Promise<string | null>, setState: (k: string, v: string) => Promise<void>) {
+  if (await getState('epl21_playoffs_2026_12_07')) return
+  const old = await db.prepare("SELECT id, google_id, visibility FROM tournaments WHERE name = 'EPL SEA Season 21'").first<{ id: string; google_id: string | null; visibility: string }>()
+  if (old) {
+    await db.prepare('UPDATE events SET tournament_id = NULL WHERE tournament_id = ?').bind(old.id).run()
+    if (old.google_id) await db.prepare('INSERT OR IGNORE INTO google_deletes (google_id) VALUES (?)').bind(old.google_id).run()
+    await db.prepare('DELETE FROM tournaments WHERE id = ?').bind(old.id).run()
+  }
+  await db.prepare(`INSERT OR IGNORE INTO tournaments (id, name, start_date, end_date, format, notes, visibility, direborn_status, sync_pending)
+    VALUES ('epl21-playoffs', 'EPL SEA Season 21 Playoffs', '2026-12-25', '2026-12-27', ?, ?, ?, 'registered', 1)`)
+    .bind('Playoffs after the group stage (8–15 Dec, Bo3)', 'Group stage matches are on the calendar from 8 to 15 Dec.', old?.visibility ?? 'public').run()
+  await setState('epl21_playoffs_2026_12_07', '1')
+}

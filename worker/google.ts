@@ -22,7 +22,7 @@
  *   admin can switch one to team-only in the app.
  */
 import { type D1Database, type Env, type EventRow, minutesOf, OURS, type TournamentRow, TYPES, visibilityOf } from './shared'
-import { addEpl21Groups, addPictureDetails, resetToPicture } from './seed'
+import { addEpl21Groups, addPictureDetails, resetToPicture, splitEpl21 } from './seed'
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar'
 /** Off: Google is a copy of the app, changes made in Google aren't read back. */
@@ -278,6 +278,7 @@ export async function runSeed(db: D1Database) {
   await resetToPicture(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
   await addPictureDetails(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
   await addEpl21Groups(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
+  await splitEpl21(db, (k) => getState(db, k), (k, v) => setState(db, k, v))
 }
 
 async function getState(db: D1Database, key: string): Promise<string | null> {
