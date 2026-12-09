@@ -23,6 +23,7 @@ import { type D1Database, DIREBORN_STATUSES, type Env, type EventRow, minutesOf,
 import { googleStatus, pushDelete, pushRow, pushTournament, runSeed, runSync, SYNC_MIGRATIONS, SYNC_SCHEMA } from './google'
 
 import { TYPES } from './shared'
+import { handleDraft } from './draft'
 const STATUSES = ['confirmed', 'pending', 'played'] as const
 const VISIBILITIES = ['public', 'team'] as const
 
@@ -388,6 +389,8 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 
   if (!env.DB) return error(503, 'Database not connected.')
+  // Draft Simulator: its own table, open to everyone (no login for now).
+  if (parts[1] === 'draft') return handleDraft(request, env.DB, parts)
   await ensureSchema(env.DB)
 
   if (parts[1] === 'google' && parts.length <= 3) {

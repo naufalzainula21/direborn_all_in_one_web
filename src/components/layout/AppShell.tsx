@@ -10,7 +10,7 @@ const NAV = [
   { to: '/circuit', label: 'Pro Circuit' },
 ]
 
-/** Header shared by every page: brand, the three sections, and the admin controls. */
+/** Header shared by every page: brand, the sections (plus the Draft Simulator), and the admin controls. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { admin, logout } = useAuth()
   const { openAdd } = useEvents()
@@ -29,6 +29,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             {[...NAV, ...(admin ? [{ to: '/calendar', label: 'Calendar' }] : [])].map((n) => (
               <NavLink key={n.to} to={n.to} className={({ isActive }) => `site-nav__link${isActive ? ' is-active' : ''}`}>{n.label}</NavLink>
             ))}
+            {/* Separate static app in public/draft/, so a full page load, not a router link. */}
+            <a href="/draft/" className="site-nav__link">Draft</a>
           </nav>
           <div className="site-head__actions">
             {admin ? (

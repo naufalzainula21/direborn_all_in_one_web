@@ -97,3 +97,15 @@ public/data/direborn-games.json  Official games from OpenDota (team 10150434)
 
 - Admin: edit an existing match, edit circuit events from the app
 - Nightly sync: new official games from OpenDota
+
+## Draft Simulator (`/draft/`)
+
+A separate static app in `public/draft/` (hero knowledge base, counters/synergies input, live pick/ban board, Intel view).
+It is linked as **Draft** in the site menu and is open to everyone, no login (for now).
+
+- Team data is shared through the Worker at `/api/draft/*` (`worker/draft.ts`), stored in the D1 table `draft_data`
+  (`kind` = hero / link / draft / rev). The table is created on first use.
+- Pages poll `/api/draft/state` every 3 s; replies carry an ETag, so unchanged polls get a 304 (one tiny read).
+- To make editing admin-only later, check `authorized(request, env)` for PUT/DELETE in `handleDraft` and reply 401;
+  the app then shows a read-only notice.
+- Hero list and portraits: see `HERO_DATA` in `public/draft/index.html` and `public/draft/assets/portraits.webp`.

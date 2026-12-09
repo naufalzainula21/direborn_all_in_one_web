@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Direborn Draft</title>
+<meta name="claude:search" content="A Dota 2 drafting helper for a competitive team, in the style of a counter-picker site. Browse every hero as a portrait wall, record your own counters, synergies and combos with ratings and notes, tag roles and flex picks, then run a live pick and ban board that ranks picks and bans from your data. A separate Intel view follows the live draft in a second window.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a pro team's war-room tool: calm, dense, instant to read between picks.
+   IDEA: the client's pick screen: portrait wall, team strips, one big "best pick" card.
+   PICTURE: real hero portraits everywhere; the best pick drawn large with its score.
+   COLOUR and TYPE: slate night ground, Direborn ember red for us, steel blue for them, gold for ratings; Manrope throughout.
+   LAYOUT: sticky bar with Heroes, Draft, Intel; draft = team strips on top, insights left, picker right. */
+:root{color-scheme:dark;--bg:#0b0d12;--p1:#12151c;--p2:#181c25;--p3:#202533;--line:#262b38;--ink:#eef0f5;--mut:#8b93a7;--us:#ff5a3c;--them:#58a6ff;--gold:#f2c14e;--ok:#3ddc84;--bad:#ff6b57;
+--hdr:#0b0d12d9;--well:#0f1218;--well2:#1a1e29;--dash:#363d52;--hov:#3a4256;--onR:#2a1714;--onG:#2a2410;--onB:#10202f;--warn:#2a2010;--warnL:#6b5426;--pipo:#2d3342;--g1:#3a1410;--g2:#0e2a3d;--pos:#a6f0c4;--neg:#ff9d8a;--hi:#fff;
+--str:#e5533d;--agi:#3fbf5f;--int:#3d9be9;--uni:#c9a44c;--r:14px}
+:root[data-mode=light]{color-scheme:light;--bg:#f3f4f7;--p1:#ffffff;--p2:#f2f4f8;--p3:#e6e9f0;--line:#dde1ea;--ink:#141821;--mut:#5d6578;--us:#e5432a;--them:#1f6fd1;--gold:#c08a00;--ok:#14975a;--bad:#d23a22;
+--hdr:#ffffffe0;--well:#eceff4;--well2:#e3e7ee;--dash:#c3c9d6;--hov:#b9c0cf;--onR:#ffe8e2;--onG:#fff3d1;--onB:#e2efff;--warn:#fff4d6;--warnL:#e6c675;--pipo:#dfe3ea;--g1:#ffd9cf;--g2:#d4e8fb;--pos:#11804a;--neg:#c2361c;--hi:#141821}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--hov)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.pri{background:var(--us);border-color:var(--us);color:#fff;font-weight:700}
+button.on{background:var(--onR);border-color:var(--us);color:var(--hi)}
+input,select,textarea{background:var(--p1);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:16px;min-height:42px}
+textarea{width:100%;min-height:76px;resize:vertical}
+header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px max(3vw,14px);background:var(--hdr);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+.brand{display:flex;align-items:center;gap:10px}.brand img{height:38px;width:auto;display:block}.brand span{display:flex;flex-direction:column;line-height:1}.brand b{font-family:"Chakra Petch",Manrope,sans-serif;font-weight:700;font-size:22px;letter-spacing:.08em}.brand small{font-size:10px;font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:var(--mut);margin-top:3px}
+
+nav{display:flex;gap:4px;background:var(--p1);border:1px solid var(--line);border-radius:12px;padding:3px}
+nav a{color:var(--mut);text-decoration:none;padding:7px 16px;border-radius:9px;font-weight:700;font-size:14px}nav a.cur{color:var(--hi);background:var(--p3)}
+.sync{margin-left:auto;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:7px}.sync i{width:8px;height:8px;border-radius:50%;background:#666}.sync.ok i{background:var(--ok);box-shadow:0 0 8px var(--ok)}.sync.bad i{background:var(--us)}
+main{padding:18px max(3vw,14px) 60px;max-width:1480px;margin:auto}
+.view{display:none}.view.cur{display:block}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:6px 0 4px;letter-spacing:-.02em;text-wrap:balance}h1 em{font-style:normal;color:var(--us)}
+.sub{color:var(--mut);font-size:14px;margin-bottom:16px}
+.panel{background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.mut{color:var(--mut);font-size:13px}
+.note-bar{background:var(--warn);border:1px solid var(--warnL);border-radius:12px;padding:9px 14px;margin-bottom:14px;font-size:14px;display:none}
+/* portraits */
+.pt{position:relative;display:block;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--well2);flex:none}
+.pt.sp{background-image:var(--sheet);background-repeat:no-repeat}
+.pt .lt{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(150deg,var(--c),#0000 150%);font-size:clamp(12px,30cqw,30px);container-type:inline-size}
+.pt.sp .lt{display:none}
+.pt::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff14}
+/* wall */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.bar input[type=search]{flex:1 1 200px}
+.grp h3{font-size:13px;font-weight:700;color:var(--mut);margin:14px 0 7px;display:flex;gap:8px;align-items:center}.grp h3 i{width:9px;height:9px;border-radius:50%}.grp h3 span{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tw,92px),1fr));gap:6px}
+.h{position:relative;padding:0;border:0;background:none;border-radius:8px;min-height:0;display:block;text-align:left}
+.h .pt{width:100%;transition:transform .12s,filter .12s}
+.h:hover .pt{transform:translateY(-2px);filter:brightness(1.12)}
+.h .n{color:#fff;position:absolute;left:0;right:0;bottom:0;padding:10px 5px 3px;font-size:11px;font-weight:700;line-height:1.1;background:linear-gradient(#0000,#000c);border-radius:0 0 8px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.h.sel .pt{box-shadow:0 0 0 2px var(--gold)}.h.used{opacity:.22;filter:grayscale(1)}
+.h .fx{position:absolute;top:3px;right:4px;font-size:10px;font-weight:800;background:var(--gold);color:#1a1300;border-radius:4px;padding:0 4px;pointer-events:none}
+.h .dt{position:absolute;top:5px;left:5px;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px #0008;pointer-events:none}
+.nonames .h .n{display:none}
+button:disabled{opacity:.55;cursor:default}
+.h.dim{opacity:.35;filter:grayscale(1)}.h.dim:hover{opacity:.7}
+.h.ma .pt{box-shadow:0 0 0 3px var(--us)}.h.mb .pt{box-shadow:0 0 0 3px var(--them)}
+.boxes{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
+.box{display:block;width:100%;padding:8px;border-radius:12px;border:2px dashed var(--dash);background:var(--p2);text-align:center;min-height:0}
+.box .pt{width:100%;border-radius:8px}.box .bn{display:block;font-weight:800;margin-top:6px}.box .bl{display:block;font-size:12px;color:var(--mut);font-weight:700;margin-bottom:6px}
+.box .ph{aspect-ratio:16/9;display:grid;place-items:center;color:var(--mut);font-size:13px;border-radius:8px;background:var(--well);padding:6px}
+.box.act{border-style:solid;border-color:var(--gold);box-shadow:0 0 14px -4px var(--gold)}
+.vs{font-weight:800;color:var(--mut);font-size:13px;text-align:center;max-width:96px}
+.types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+.types button{font-weight:800;padding:10px 6px;border-width:2px;line-height:1.2}
+.types button small{display:block;font-weight:600;font-size:11px;color:var(--mut);margin-top:2px}
+.types button.on{background:color-mix(in srgb,var(--tc) 20%,var(--p2));border-color:var(--tc);color:var(--hi)}
+.rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rates button.on{background:var(--onG);border-color:var(--gold);color:var(--hi)}
+.savebar{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.savebar .pri{flex:1 1 220px;min-height:48px}
+.pickfor{font-size:13px;font-weight:700;color:var(--mut);margin-bottom:8px}.pickfor b{color:var(--gold)}
+.hhead{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:22px;align-items:center;margin:4px 0 18px}.hhead h1{font-size:clamp(26px,3vw,36px)}
+.hp .pt{width:100%;border-radius:18px;box-shadow:0 20px 50px -20px #000a}
+.crumb{font-size:13px;color:var(--mut);margin-bottom:4px}.crumb a{color:var(--mut)}
+.hhead h1{margin:0 0 6px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}.pills span{border:1px solid var(--line);border-radius:20px;padding:4px 12px;font-size:13px;font-weight:600;background:var(--p1)}.pills span.g{border-color:var(--gold);color:var(--gold)}
+a.btn{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--p2);color:var(--ink);text-decoration:none;font-weight:700}
+.ph2{margin:0 0 8px;font-size:20px;letter-spacing:-.01em}
+.hcols{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.ctempty{border:1px dashed var(--dash);padding:34px 18px;text-align:center;background:none}.ctempty h2{margin:0 0 4px;font-size:22px}
+.sg.ct{grid-template-columns:22px 70px minmax(0,1fr) auto}.sg.ct .pt{width:70px}.sg.ct .sc{font-size:20px}.sg .sc.neg{color:var(--bad)}
+.tbtn{width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px}.tbtn svg{width:18px;height:18px}
+.shd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.shd .ph2{margin:0}
+.addbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--onG);border:1px solid var(--gold);border-radius:10px;padding:8px 10px;margin:6px 0 8px;font-size:13px}
+.seg{display:inline-flex;gap:3px}.seg button{min-height:32px;padding:2px 12px;font-size:13px;font-weight:700}.seg button.on{background:var(--gold);border-color:var(--gold);color:#1a1300}
+.hrow2{display:grid;grid-template-columns:22px 70px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line)}
+.hrow2 .rk{color:var(--mut);font-size:12px;text-align:right}.hgo{padding:0;border:0;background:none;min-height:0;width:70px}.hgo .pt{width:70px}
+.hnm{padding:0;border:0;background:none;min-height:0;font-weight:700;font-size:14px;text-align:left}.hnm:hover{text-decoration:underline}
+.hact{display:flex;align-items:center;gap:4px}.hact .sc{min-height:34px;padding:2px 10px;font-weight:800;font-size:18px;color:var(--ok);background:none;border-color:transparent}.hact .sc:hover{border-color:var(--line)}
+.hx{min-height:30px;padding:0 8px;font-size:12px;color:var(--mut);background:none;border-color:transparent}.hx:hover{color:var(--bad);border-color:var(--line)}
+.picker.adding{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.erl{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}.erl .chip{min-height:30px;padding:2px 10px;font-size:12px}
+.tag.g2{background:color-mix(in srgb,var(--them) 18%,var(--p2));color:var(--ink)}
+.eadd{min-height:24px;padding:0 9px;font-size:11px;font-weight:700;border-radius:20px;border-style:dashed;color:var(--mut);background:none}.eadd.on{border-style:solid;color:var(--ink)}
+.lvl{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:20px;padding:1px 3px 1px 8px;font-size:11px;font-weight:700;color:var(--mut)}.lvl span{margin-right:3px}
+.lvl button{min-height:22px;width:22px;padding:0;border:0;border-radius:50%;font-size:11px;font-weight:800;background:none;color:var(--mut)}.lvl button.on{background:var(--gold);color:#1a1300}
+.autoflex{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:800;background:var(--gold);color:#1a1300}.autoflex.off{background:none;border:1px dashed var(--dash);color:var(--mut);font-weight:600}
+hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0 4px}
+/* heroes layout */
+.two{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
+.sticky{position:sticky;top:72px;max-height:calc(100vh - 86px);overflow:auto}
+.banner{position:relative;margin:-16px -16px 0;border-radius:var(--r) var(--r) 0 0;overflow:hidden}
+.banner .pt{width:100%;border-radius:0}
+.banner .cap{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 12px;background:linear-gradient(#0000,color-mix(in srgb,var(--p1) 95%,#0000))}
+.banner .cap .mut{color:var(--ink)}.banner h2{margin:0;font-size:28px;line-height:1.05;letter-spacing:-.02em}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.chip{min-height:36px;padding:4px 12px;font-size:13px;font-weight:700;border-radius:20px}
+.lbl{font-size:12px;font-weight:700;color:var(--mut);margin:14px 0 5px;display:block}
+.sec{margin-top:14px}
+.sec h4{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px}.sec h4 b{font-size:11px;background:var(--p3);color:var(--mut);border-radius:20px;padding:1px 8px}
+.ent{display:grid;grid-template-columns:72px 1fr auto;gap:2px 12px;align-items:center;padding:7px;border-radius:10px;background:var(--p2);margin-bottom:5px}
+.ent .pt{width:72px;grid-row:span 2}.ent .nm{font-weight:700}.ent .note{font-size:13px;color:var(--mut);grid-column:2/4}
+.ent .acts{display:flex;gap:4px}.ent .acts button{min-height:30px;padding:2px 9px;font-size:12px}
+.ent.hot{background:var(--onR);box-shadow:inset 3px 0 0 var(--us)}
+.pip{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}.pip i{width:14px;height:5px;border-radius:3px;background:var(--pipo)}.pip i.f{background:var(--gold)}
+form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:14px;background:var(--p2);padding:12px;border-radius:12px;border:1px solid var(--line)}
+form.add .full{grid-column:1/-1}
+.empty{color:var(--mut);font-size:13px;padding:4px 0 8px}
+/* draft */
+.teams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:16px}
+.team{background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;border-top:3px solid var(--tc)}
+.team.us{--tc:var(--us)}.team.them{--tc:var(--them)}
+.team .th{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-weight:800}.team .th input{flex:1;min-height:34px;padding:4px 10px;font-weight:700;background:transparent;border-color:transparent}
+.team .th input:hover,.team .th input:focus{border-color:var(--line)}
+.picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.bans{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}
+.slot{position:relative;padding:0;border:1px dashed var(--dash);background:var(--well);border-radius:8px;min-height:0;aspect-ratio:16/9;display:block;width:100%}
+.slot .pt{width:100%;height:100%;border-radius:7px}.slot.f{border:0}
+.slot .sn{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--mut)}
+.slot.nx{border:1px solid var(--tc);box-shadow:0 0 12px -2px var(--tc)}
+.bans .slot.f .pt{filter:grayscale(1) brightness(.6)}.bans .slot.f::after{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ff5a3ccc;transform:rotate(-20deg)}
+.slot .x{position:absolute;top:2px;right:3px;font-size:11px;background:#000a;border-radius:4px;padding:0 4px;opacity:0}.slot.f:hover .x{opacity:1}
+.dlay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+.best{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:center}
+.best .pt{width:100%;border-radius:12px}
+.best .big{font-size:44px;font-weight:800;color:var(--ok);line-height:1}.best h2{margin:2px 0 6px;font-size:26px;letter-spacing:-.02em}
+.why{font-size:13px;color:var(--mut)}.why span{display:inline-block;background:var(--p2);border-radius:6px;padding:1px 7px;margin:2px 3px 0 0}
+.why span.p{color:var(--pos)}.why span.n{color:var(--neg)}
+.list{margin-top:4px}.sg{display:grid;grid-template-columns:22px 80px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:7px 4px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;min-height:0}
+.sg:hover{background:var(--p2)}.sg .rk{color:var(--mut);font-size:12px;text-align:right}.sg .pt{width:80px}.sg b{font-size:14px}.sg .sc{font-weight:800;font-size:16px;color:var(--ok)}.sg .sc.bad{color:var(--gold)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.picker{position:sticky;top:72px}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:8px}
+.modes button{font-size:13px;font-weight:700;padding:6px}
+.modes button.on.th{background:var(--onB);border-color:var(--them)}
+.pwall{position:relative;max-height:calc(100vh - 290px);min-height:300px;overflow:auto;padding-right:4px;--tw:66px}
+.kbd{font-size:11px;color:var(--mut)}.kbd b{border:1px solid var(--line);border-radius:5px;padding:0 5px;font-weight:600}
+/* intel */
+.intel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.ic{margin-bottom:12px;padding-top:0}.ic .banner{margin-top:0}.ic .banner h2{font-size:22px}
+.tag{display:inline-block;padding:1px 9px;border-radius:20px;font-size:11px;font-weight:700;background:var(--p3);color:var(--mut);margin-right:3px}.tag.g{background:var(--gold);color:#1a1300}
+.colh{font-size:18px;font-weight:800;margin:0 0 10px;padding-left:10px;border-left:3px solid var(--tc)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--p3);border:1px solid var(--line);padding:10px 16px;border-radius:12px;max-width:92vw;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;font-weight:600}
+.toast.show{opacity:1}
+@media(max-width:1000px){.dlay{grid-template-columns:minmax(0,1fr)}.picker{position:static}.pwall{max-height:none}.dlay .picker{order:-1}}
+@media(max-width:800px){.two,.intel,.teams{grid-template-columns:minmax(0,1fr)}.sticky{position:static;max-height:none}.best{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:800px){.hhead,.hcols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.types{grid-template-columns:repeat(2,minmax(0,1fr))}form.add{grid-template-columns:minmax(0,1fr)}.modes{grid-template-columns:repeat(2,minmax(0,1fr))}.picks{gap:4px}.sync span{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="icon" href="assets/logo.png">
+<script src="config.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" title="Back to the Direborn site" style="color:inherit;text-decoration:none"><img src="assets/logo.png" alt="" width="31" height="38"><span><b>DIREBORN</b><small>Draft Simulator</small></span></a>
+  <nav><a href="#heroes" data-v="heroes">Heroes</a><a href="#input" data-v="input">Input</a><a href="#draft" data-v="draft">Draft</a><a href="#intel" data-v="intel">Intel</a></nav>
+  <div class="sync" id="sync"><i></i><span>Connecting…</span></div><button class="tbtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button>
+</header>
+<main>
+  <div class="note-bar" id="nb"></div>
+
+  <section class="view" id="v-heroes">
+    <div class="dlay">
+      <div id="hpage"></div>
+      <div class="panel picker">
+        <div class="bar" style="margin-bottom:6px">
+          <input type="search" id="q" placeholder="Search heroes" aria-label="Search heroes">
+          <select id="fa" aria-label="Attribute" style="flex:1 1 120px"><option value="">All attributes</option><option value="str">Strength</option><option value="agi">Agility</option><option value="int">Intelligence</option><option value="uni">Universal</option></select>
+          <select id="fr" aria-label="Role" style="flex:1 1 120px"><option value="">Any role</option><option value="1">Pos 1</option><option value="2">Pos 2</option><option value="3">Pos 3</option><option value="4">Pos 4</option><option value="5">Pos 5</option><option value="flex">Flex only</option><option value="nodata">No notes yet</option></select>
+        </div>
+        <div class="kbd" style="margin-bottom:6px"><b>Enter</b> opens first match · green dot = team has notes</div>
+        <div class="pwall nonames" id="wall"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-input">
+    <h1>Input <em>data</em></h1>
+    <div class="sub">Click a box, then click a portrait on the right, or type a name and press Enter. Choose what kind of entry it is, set the strength, and save.</div>
+    <div class="two">
+      <div class="panel" id="editor"></div>
+      <div class="panel picker">
+        <div class="pickfor" id="pickfor"></div>
+        <div class="bar" style="margin-bottom:6px"><input type="search" id="iq2" placeholder="Search heroes, Enter to choose" aria-label="Search heroes to choose">
+          <button id="addHero" class="chip" title="Type a new hero's name in the search box first">+ New hero</button></div>
+        <div class="pwall" id="iwall" style="--tw:74px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-draft">
+    <div class="teams">
+      <div class="team us"><div class="th">Direborn<span class="mut" id="usCount"></span></div><div class="picks" id="usPicks"></div><div class="bans" id="usBans"></div></div>
+      <div class="team them"><div class="th"><input id="enemy" placeholder="Enemy team" aria-label="Enemy team name"><span class="mut" id="thCount"></span></div><div class="picks" id="thPicks"></div><div class="bans" id="thBans"></div></div>
+    </div>
+    <div class="dlay">
+      <div>
+        <div class="panel" id="bestCard"></div>
+        <div class="panel" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>More picks</b><div class="tabs" id="needRole"></div></div><div class="list" id="sugPick"></div></div>
+        <div class="panel" style="margin-top:14px"><b>Ban suggestions</b><div class="mut">Heroes that counter our picks or pair with theirs.</div><div class="list" id="sugBan"></div></div>
+      </div>
+      <div class="panel picker">
+        <div class="modes" id="modes"></div>
+        <div class="bar" style="margin-bottom:6px"><input type="search" id="dq" placeholder="Search heroes" aria-label="Search heroes in draft">
+          <button id="undo" class="chip">Undo</button><button id="reset" class="chip">Reset</button></div>
+        <div class="kbd" style="margin-bottom:6px"><b>Enter</b> places first match · click a filled slot to remove it</div>
+        <div class="pwall nonames" id="dwall"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-intel">
+    <h1>Draft <em>intel</em></h1>
+    <div class="bar"><span class="sub" style="flex:1 1 260px;margin:0">Follows the live draft. Keep this open in a second window beside Draft. Matchups with heroes in this draft are highlighted.</span>
+      <input type="search" id="iq" list="hl" placeholder="Look up any hero" aria-label="Look up hero"></div>
+    <div id="look"></div>
+    <div class="intel"><div style="--tc:var(--us)"><h3 class="colh">Direborn</h3><div id="iUsL"></div></div>
+      <div style="--tc:var(--them)"><h3 class="colh" id="iTh">Enemy</h3><div id="iThL"></div></div></div>
+  </section>
+  <datalist id="hl"></datalist>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const HERO_DATA=[["Anti-Mage","agi"],["Axe","str"],["Bane","uni"],["Bloodseeker","agi"],["Crystal Maiden","int"],["Drow Ranger","agi"],["Earthshaker","str"],["Juggernaut","agi"],["Mirana","agi"],["Morphling","agi"],["Shadow Fiend","agi"],["Phantom Lancer","agi"],["Puck","int"],["Pudge","str"],["Razor","agi"],["Sand King","uni"],["Storm Spirit","int"],["Sven","str"],["Tiny","str"],["Vengeful Spirit","agi"],["Windranger","uni"],["Zeus","int"],["Kunkka","str"],["Lina","int"],["Lion","int"],["Shadow Shaman","int"],["Slardar","str"],["Tidehunter","str"],["Witch Doctor","int"],["Lich","int"],["Riki","agi"],["Enigma","uni"],["Tinker","int"],["Sniper","agi"],["Necrophos","int"],["Warlock","int"],["Beastmaster","uni"],["Queen of Pain","int"],["Venomancer","uni"],["Faceless Void","agi"],["Wraith King","str"],["Death Prophet","uni"],["Phantom Assassin","agi"],["Pugna","int"],["Templar Assassin","agi"],["Viper","agi"],["Luna","agi"],["Dragon Knight","str"],["Dazzle","uni"],["Clockwerk","str"],["Leshrac","int"],["Nature's Prophet","uni"],["Lifestealer","str"],["Dark Seer","int"],["Clinkz","agi"],["Omniknight","str"],["Enchantress","int"],["Huskar","str"],["Night Stalker","str"],["Broodmother","agi"],["Bounty Hunter","agi"],["Weaver","agi"],["Jakiro","int"],["Batrider","uni"],["Chen","int"],["Spectre","agi"],["Ancient Apparition","int"],["Doom","str"],["Ursa","agi"],["Spirit Breaker","str"],["Gyrocopter","agi"],["Alchemist","str"],["Invoker","int"],["Silencer","int"],["Outworld Devourer","int"],["Lycan","str"],["Brewmaster","uni"],["Shadow Demon","int"],["Lone Druid","agi"],["Chaos Knight","str"],["Meepo","uni"],["Treant Protector","str"],["Ogre Magi","str"],["Undying","str"],["Rubick","int"],["Disruptor","int"],["Nyx Assassin","uni"],["Naga Siren","agi"],["Keeper of the Light","int"],["Io","uni"],["Visage","uni"],["Slark","agi"],["Medusa","agi"],["Troll Warlord","agi"],["Centaur Warrunner","str"],["Magnus","uni"],["Timbersaw","str"],["Bristleback","str"],["Tusk","str"],["Skywrath Mage","int"],["Abaddon","uni"],["Elder Titan","str"],["Legion Commander","str"],["Techies","uni"],["Ember Spirit","agi"],["Earth Spirit","str"],["Underlord","str"],["Terrorblade","agi"],["Phoenix","str"],["Oracle","int"],["Winter Wyvern","int"],["Arc Warden","uni"],["Monkey King","agi"],["Dark Willow","int"],["Pangolier","uni"],["Grimstroke","int"],["Hoodwink","agi"],["Void Spirit","uni"],["Snapfire","uni"],["Mars","str"],["Ring Master","int"],["Dawnbreaker","str"],["Marci","uni"],["Primal Beast","str"],["Muerta","int"],["Kez","agi"],["Largo","str"]];
+const SHEET={url:"assets/portraits.webp",cols:12,rows:11};
+const KEEP={"Outworld Devourer":"outworld-destroyer","Ring Master":"ringmaster"};
+const ATTR={str:["Strength","var(--str)"],agi:["Agility","var(--agi)"],int:["Intelligence","var(--int)"],uni:["Universal","var(--uni)"]};
+const slug=s=>s.toLowerCase().replace(/'/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const BASE=HERO_DATA.map(([n,a],i)=>({id:KEEP[n]||slug(n),name:n,attr:a,sp:i}));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const emptyDraft=()=>({us:{picks:[],bans:[]},them:{picks:[],bans:[]},enemy:"",log:[]});
+const arr=(x,n)=>Array.isArray(x)?x.filter(v=>typeof v==="string").slice(0,n):[];
+const normDraft=d=>d&&d.us&&d.them?{us:{picks:arr(d.us.picks,5),bans:arr(d.us.bans,7)},them:{picks:arr(d.them.picks,5),bans:arr(d.them.bans,7)},enemy:typeof d.enemy==="string"?d.enemy:"",log:arr(d.log,30)}:emptyDraft();
+let S={meta:{},links:{},draft:emptyDraft()},db=null,local=false,sel=null,mode="us-picks",need=0,sheetOk=false;
+document.documentElement.style.setProperty("--sheet",`url(${SHEET.url})`);
+{const im=new Image();im.onload=()=>{sheetOk=true;refresh()};im.src=SHEET.url}
+
+/* ---------- data ---------- */
+const roleArr=r=>Array.isArray(r)?r.map(Number).filter(n=>n>=1&&n<=5):[];
+function heroes(){const m=new Map();for(const b of BASE)m.set(b.id,{...b});
+  for(const[id,d]of Object.entries(S.meta)){if(!d)continue;if(d.hidden){m.delete(id);continue}
+    if(m.has(id))Object.assign(m.get(id),{roles:roleArr(d.roles),flex:roleArr(d.roles).length>=2,note:d.note,attr:ATTR[d.attr]?d.attr:m.get(id).attr});
+    else if(d.custom&&d.name)m.set(id,{id,name:String(d.name),attr:ATTR[d.attr]?d.attr:"uni",roles:roleArr(d.roles),flex:roleArr(d.roles).length>=2,note:d.note,custom:true})}
+  return m}
+let H=heroes();
+const nm=id=>H.get(id)?.name||id;
+const ini=n=>{const w=String(n).replace(/[^A-Za-z0-9 \-]/g,"").split(/[ \-]+/).filter(Boolean);return w.length>1?(w[0][0]+w[1][0]).toUpperCase():(w[0]||"?").slice(0,2)};
+function pt(h){if(!h)return '<span class="pt"></span>';
+  if(sheetOk&&h.sp!=null){const c=h.sp%SHEET.cols,r=Math.floor(h.sp/SHEET.cols);
+    return `<span class="pt sp" style="background-size:${SHEET.cols*100}% ${SHEET.rows*100}%;background-position:${c/(SHEET.cols-1)*100}% ${r/(SHEET.rows-1)*100}%"></span>`}
+  return `<span class="pt"><span class="lt" style="--c:${ATTR[h.attr]?.[1]||"#777"}">${esc(ini(h.name))}</span></span>`}
+const pips=r=>`<span class="pip" title="Strength ${r} of 3">${[1,2,3].map(i=>`<i class="${i<=r?"f":""}"></i>`).join("")}</span>`;
+function relOf(id){const out=[];for(const[lid,l]of Object.entries(S.links)){
+  if(!H.has(l.a)||!H.has(l.b))continue;const r=Math.min(3,Math.max(1,+l.rating||1));
+  if(l.type==="counter"){if(l.a===id)out.push({lid,k:"counters",o:l.b,r,note:l.note});if(l.b===id)out.push({lid,k:"counteredBy",o:l.a,r,note:l.note})}
+  else if(l.type==="synergy"||l.type==="combo"){if(l.a===id)out.push({lid,k:l.type,o:l.b,r,note:l.note});else if(l.b===id)out.push({lid,k:l.type,o:l.a,r,note:l.note})}}
+  return out}
+const hasData=id=>{const m=S.meta[id];return !!(m&&((m.roles&&m.roles.length)||m.flex||m.note))||Object.values(S.links).some(l=>l.a===id||l.b===id)};
+
+/* ---------- storage ---------- */
+let toastT;function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("show"),2600)}
+function note(t){const n=$("nb");n.textContent=t;n.style.display=t?"block":"none"}
+function onWriteErr(e){if(e&&e.code==="invalid_argument")note("You can view this board but not edit it. Ask the owner to invite you as an Editor.");else toast("Could not save. Try again.")}
+function saveLocal(){try{localStorage.setItem("direborn",JSON.stringify(S))}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem("direborn")||"null");if(d){S.meta=d.meta||{};S.links=d.links||{};S.draft=normDraft(d.draft)}}catch(e){}}
+/* Storage: one backend at a time. "db" inside Claude Artifacts, "api" on your own server (see server.js), else this browser only. */
+let BE=null;
+async function write(fn){if(local)return saveLocal();try{await fn()}catch(e){onWriteErr(e)}}
+async function putMeta(id,patch){const cur={...(S.meta[id]||{}),...patch};S.meta[id]=cur;refresh();return write(()=>BE.meta(id,cur))}
+async function putLink(lid,data){S.links[lid]=data;refresh();return write(()=>BE.link(lid,data))}
+async function delLink(lid){delete S.links[lid];refresh();return write(()=>BE.del(lid))}
+let dBusy=false,dDirty=false;
+async function putDraft(){renderDraft();renderIntel();if(local)return saveLocal();
+  if(dBusy){dDirty=true;return}dBusy=true;
+  try{do{dDirty=false;await BE.draft(JSON.parse(JSON.stringify(S.draft)))}while(dDirty)}catch(e){onWriteErr(e)}dBusy=false}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ---------- heroes view ---------- */
+function wallHTML(list,opts={}){const q=(opts.q||"").trim().toLowerCase(),mt=opts.match||(h=>!q||h.name.toLowerCase().includes(q));const by={str:[],agi:[],int:[],uni:[]};for(const h of list)(by[h.attr]||by.uni).push(h);
+  return Object.keys(by).filter(a=>by[a].length).map(a=>`<div class="grp"><h3><i style="background:${ATTR[a][1]}"></i>${ATTR[a][0]}<span>${by[a].length}</span></h3><div class="grid">${
+    by[a].sort((x,y)=>x.name.localeCompare(y.name)).map(h=>`<button class="h${opts.sel?(opts.sel.a===h.id?" ma":opts.sel.b===h.id?" mb":""):h.id===sel&&!opts.draft?" sel":""}${opts.used?.has(h.id)?" used":""}${mt(h)?"":" dim"}" data-h="${esc(h.id)}" title="${esc(h.name)}" aria-label="${esc(h.name)}">${pt(h)}<span class="n">${esc(h.name)}</span>${!opts.draft&&hasData(h.id)?'<span class="dt"></span>':""}${h.flex?'<span class="fx">FLEX</span>':""}</button>`).join("")}</div></div>`).join("")||'<p class="empty">No heroes match.</p>'}
+function renderWall(){const q=$("q").value.trim().toLowerCase(),fa=$("fa").value,fr=$("fr").value;
+  const W=$("wall"),st=W.scrollTop;W.innerHTML=wallHTML([...H.values()],{match:h=>(!q||h.name.toLowerCase().includes(q))&&(!fa||h.attr===fa)&&(!fr||(fr==="flex"?h.flex:fr==="nodata"?!hasData(h.id):(h.roles||[]).includes(+fr)))});W.scrollTop=st;jump("wall",q)}
+function entHTML(e,edit=true,hot){const o=H.get(e.o);return `<div class="ent${hot?.has(e.o)?" hot":""}">${pt(o)}<div><span class="nm">${esc(o?.name)}</span>${pips(e.r)}</div>${edit?`<div class="acts"><button data-ed="${esc(e.lid)}">Edit</button><button data-del="${esc(e.lid)}">Delete</button></div>`:"<div></div>"}${e.note?`<div class="note">${esc(e.note)}</div>`:"<div></div>"}</div>`}
+const SECS=[["counters","Counters","Heroes this one beats"],["counteredBy","Countered by","Heroes that beat this one"],["synergy","Synergy","Heroes it works well with"],["combo","Combos","Spell or item combos"]];
+function secsHTML(id,edit,hot){const r=relOf(id);return SECS.map(([k,t,d])=>{const l=r.filter(e=>e.k===k).sort((a,b)=>(hot?hot.has(b.o)-hot.has(a.o):0)||b.r-a.r);
+  return `<div class="sec"><h4>${t}<b>${l.length}</b></h4>${l.length?l.map(e=>entHTML(e,edit,hot)).join(""):`<div class="empty">${d}: nothing yet.</div>`}</div>`}).join("")}
+let ADD={k:null,r:2,t:"synergy"};
+let openRole=null;
+function rowsHTML(l,emp){return l.length?l.map((e,i)=>{const o=H.get(e.o),L=S.links[e.lid]||{},er=roleArr(L.pr&&typeof L.pr==="object"?L.pr[sel]:null),op=openRole===e.lid;return `<div class="hrow2"><span class="rk">${i+1}</span><button class="hgo" data-gohero="${esc(e.o)}" title="Open ${esc(o?.name)}">${pt(o)}</button><span><button class="hnm" data-gohero="${esc(e.o)}">${esc(o?.name)}</button>${e.lbl?` <span class="tag">${e.lbl}</span>`:""}
+  <span class="erl">${er.map(p=>`<span class="tag g2">Pos ${p}</span>`).join("")}${er.length>=2?'<span class="tag g">FLEX</span>':""}<button class="eadd${op?" on":""}" data-erole="${esc(e.lid)}" title="Set roles for ${esc(o?.name)} on this page">${op?"Done":"+ Role"}</button><span class="lvl" title="Level"><span>Lv</span>${[1,2,3].map(v=>`<button class="${e.r===v?"on":""}" data-elv="${esc(e.lid)}" data-v="${v}" aria-pressed="${e.r===v}" title="Level ${v}">${v}</button>`).join("")}</span></span>
+  ${op?`<span class="erl">${[1,2,3,4,5].map(p=>`<button class="chip${er.includes(p)?" on":""}" data-ertog="${esc(e.lid)}" data-p="${p}">Pos ${p}</button>`).join("")}</span>`:""}
+  ${e.note?`<span class="mut" style="display:block;font-size:12px">${esc(e.note)}</span>`:""}</span><span class="hact"><button class="hx" data-hdel="${esc(e.lid)}" title="Delete" aria-label="Delete">✕</button></span></div>`}).join(""):`<p class="empty">${emp}</p>`}
+function secHead(k,title,sub){const on=ADD.k===k;return `<div class="shd"><h2 class="ph2">${title}${sub?` <span class="mut" style="font-size:13px;font-weight:600">${sub}</span>`:""}</h2><button class="chip${on?" on":""}" data-hadd="${k}">${on?"Done":"+ Add"}</button></div>
+  ${on?`<div class="addbar"><b>Click portraits on the right to add.</b>${k==="syn"?`<span class="seg">${["synergy","combo"].map(t=>`<button class="${ADD.t===t?"on":""}" data-hty="${t}">${t==="synergy"?"Synergy":"Combo"}</button>`).join("")}</span>`:""}</div>`:""}`}
+function renderDetail(){const d=$("hpage"),h=H.get(sel);$("wall").closest(".picker").classList.toggle("adding",!!(h&&ADD.k));
+  if(!h){ADD.k=null;d.innerHTML=`<h1>Hero <em>knowledge</em> base</h1><div class="sub">Pick a hero from the grid on the right to see its counters, matchups and synergies.</div><div class="panel ctempty"><h2>Choose a hero</h2><p class="mut">Click a portrait, or type a name and press Enter.</p></div>`;return}
+  const r=relOf(h.id),srt=(a,b)=>b.r-a.r||nm(a.o).localeCompare(nm(b.o)),roles=h.roles||[];
+  const by=r.filter(e=>e.k==="counteredBy").sort(srt),good=r.filter(e=>e.k==="counters").sort(srt),
+    syn=r.filter(e=>e.k==="synergy"||e.k==="combo").map(e=>({...e,lbl:e.k==="combo"?"Combo":"Synergy"})).sort(srt);
+  d.innerHTML=`<div class="hhead"><div class="hp">${pt(h)}</div><div>
+    <div class="crumb"><a href="#heroes">Heroes</a> / ${esc(h.name)}</div>
+    <h1>${esc(h.name)} counters</h1>
+    <div class="pills" style="margin-bottom:8px"><span>${ATTR[h.attr][0]}</span><span>${r.length} entries</span></div>
+    <div class="mut" style="font-weight:700;margin-bottom:4px">Role</div>
+    <div class="row" style="margin:0">${[1,2,3,4,5].map(p=>`<button class="chip${roles.includes(p)?" on":""}" data-hrole="${p}" aria-pressed="${roles.includes(p)}">Pos ${p}</button>`).join("")}${h.flex?'<span class="autoflex">Flex</span>':'<span class="autoflex off">Flex at 2+ roles</span>'}</div>
+    <div class="row" style="margin-top:12px"><button data-goedit="${esc(h.id)}">Notes and full editor</button></div></div></div>
+  ${h.note?`<div class="panel" style="margin-bottom:14px"><b>Team notes</b><p style="margin:6px 0 0;white-space:pre-wrap">${esc(h.note)}</p></div>`:""}
+  <div class="hcols"><div class="panel">${secHead("counters","Counter of","heroes "+esc(h.name)+" beats")}${rowsHTML(good,"Nothing entered yet.")}</div>
+  <div class="panel">${secHead("counteredBy","Countered by","heroes that beat "+esc(h.name))}${rowsHTML(by,"Nothing entered yet.")}</div>
+  <div class="panel">${secHead("syn","Synergy / Combo")}${rowsHTML(syn,"Nothing entered yet.")}</div></div>`}
+function quickAdd(o){if(!sel||!ADD.k||!H.has(o))return;if(o===sel)return toast("Pick a different hero");
+  const k=ADD.k==="syn"?ADD.t:ADD.k,a=sel,d=k==="counters"?{type:"counter",a,b:o}:k==="counteredBy"?{type:"counter",a:o,b:a}:{type:k,a,b:o};
+  const dup=Object.entries(S.links).find(([,l])=>l.type===d.type&&((l.a===d.a&&l.b===d.b)||(d.type!=="counter"&&l.a===d.b&&l.b===d.a)));
+  putLink(dup?dup[0]:newId(),{...d,rating:dup?+dup[1].rating||2:2,note:dup?dup[1].note||"":"",at:Date.now()});toast((dup?"Updated: ":"Added: ")+nm(o))}
+
+/* ---------- input ---------- */
+const KINDS=[["counters","Counter","Hero beats other","var(--us)"],["counteredBy","Countered by","Other beats hero","var(--them)"],["synergy","Synergy","Work well together","var(--ok)"],["combo","Combo","Spell or item combo","var(--gold)"]];
+let IN={a:null,b:null,k:"counters",r:2,note:"",box:"a",edit:null},edHeld=false;
+function choose(id){if(!H.has(id))return;
+  if(IN.box==="a"){if(IN.a!==id){IN.a=id;IN.edit=null;if(IN.b===id)IN.b=null}IN.box="b"}
+  else{if(id===IN.a)return toast("Pick a different hero");IN.b=id}renderInput()}
+function boxHTML(w,label){const h=H.get(IN[w]);return `<button class="box${IN.box===w?" act":""}" data-box="${w}" aria-pressed="${IN.box===w}"><span class="bl">${label}</span>${h?pt(h):'<span class="ph">Click here, then pick a portrait</span>'}<span class="bn">${h?esc(h.name):"&nbsp;"}</span></button>`}
+const VERB={counters:"counters",counteredBy:"is countered by",synergy:"has synergy with",combo:"has a combo with"};
+function renderPicker(){$("pickfor").innerHTML=`Choosing: <b>${IN.box==="a"?"Hero":"Other hero"}</b>`;$("iwall").innerHTML=wallHTML([...H.values()],{q:$("iq2").value,sel:{a:IN.a,b:IN.b}});jump("iwall",$("iq2").value)}
+function jump(w,q){if(!q.trim())return;const el=$(w),f=el.querySelector(".h:not(.dim)");if(f)el.scrollTop=f.offsetTop-40}
+function renderInput(){renderPicker();const d=$("editor"),ae=document.activeElement;if(ae&&d.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)){edHeld=true;return}edHeld=false;
+  const h=H.get(IN.a),ready=IN.a&&IN.b,sen=ready?`${nm(IN.a)} ${VERB[IN.k]} ${nm(IN.b)}`:"";
+  d.innerHTML=`<div class="boxes">${boxHTML("a","Hero")}<div class="vs">${VERB[IN.k]}</div>${boxHTML("b","Other hero")}</div>
+  <div class="types">${KINDS.map(([k,t,s2,c])=>`<button style="--tc:${c}" class="${IN.k===k?"on":""}" data-kind="${k}" aria-pressed="${IN.k===k}">${t}<small>${s2}</small></button>`).join("")}</div>
+  <span class="lbl">Strength</span><div class="rates">${[[1,"1 · slight"],[2,"2 · strong"],[3,"3 · hard"]].map(([r,t])=>`<button class="${IN.r===r?"on":""}" data-rate="${r}" aria-pressed="${IN.r===r}">${t}</button>`).join("")}</div>
+  <label class="lbl" for="inNote">Note (optional)</label><input id="inNote" style="width:100%" placeholder="Why? For example: Blade Mail punishes his burst" value="${esc(IN.note)}">
+  <div class="savebar"><button class="pri" id="inSave"${ready?"":" disabled"}>${ready?(IN.edit?"Update: ":"Save: ")+esc(sen):"Choose both heroes"}</button>${IN.edit?'<button id="inCancel">Cancel edit</button>':'<button id="inSwap" title="Swap the two heroes">Swap</button>'}</div>
+  ${h?`<hr class="sep"><div style="display:flex;align-items:center;gap:12px;margin-top:12px"><span style="width:96px">${pt(h)}</span><div><b style="font-size:18px">${esc(h.name)}</b><div class="mut">Hero settings</div></div></div>
+  <span class="lbl">Roles</span><div class="row" style="margin-top:0">${[1,2,3,4,5].map(p=>`<button class="chip${(h.roles||[]).includes(p)?" on":""}" data-role="${p}" aria-pressed="${(h.roles||[]).includes(p)}">Pos ${p}</button>`).join("")}${h.flex?'<span class="autoflex">Flex</span>':'<span class="autoflex off">Flex at 2+ roles</span>'}</div>
+  <label class="lbl" for="hnote">Team notes</label><textarea id="hnote" placeholder="Timings, builds, lane notes, who plays it…">${esc(h.note||"")}</textarea>
+  <div class="row"><label class="mut" for="hattr">Attribute</label><select id="hattr">${Object.keys(ATTR).map(a=>`<option value="${a}"${a===h.attr?" selected":""}>${ATTR[a][0]}</option>`).join("")}</select>${h.custom?'<button id="hhide">Remove hero</button>':""}</div>
+  <hr class="sep"><b style="display:block;margin-top:12px">Entries for ${esc(h.name)}</b>${secsHTML(h.id,true)}`:""}`}
+function saveEntry(){const{a,b,k,r}=IN;if(!a||!b)return;const n=(IN.note||"").trim().slice(0,500);
+  const d=k==="counters"?{type:"counter",a,b}:k==="counteredBy"?{type:"counter",a:b,b:a}:{type:k,a,b};
+  const dup=Object.entries(S.links).find(([lid,l])=>lid!==IN.edit&&l.type===d.type&&((l.a===d.a&&l.b===d.b)||(d.type!=="counter"&&l.a===d.b&&l.b===d.a)));
+  if(dup&&IN.edit)delLink(dup[0]);
+  const lid=IN.edit||(dup&&dup[0])||newId(),was=!!(IN.edit||dup);
+  IN.edit=null;IN.b=null;IN.note="";IN.box="b";putLink(lid,{...d,rating:r,note:n,at:Date.now()});toast(was?"Updated":"Saved")}
+
+/* ---------- draft ---------- */
+const MODES=[["us-picks","Our pick"],["them-picks","Their pick"],["us-bans","Our ban"],["them-bans","Their ban"]];
+const CAP={picks:5,bans:7};
+const used=()=>new Set([...S.draft.us.picks,...S.draft.us.bans,...S.draft.them.picks,...S.draft.them.bans]);
+function place(id){if(!H.has(id))return;if(used().has(id))return toast(nm(id)+" is already in the draft");
+  const[side,kind]=mode.split("-"),a=S.draft[side][kind];if(a.length>=CAP[kind])return toast("That row is full");
+  a.push(id);S.draft.log=[...(S.draft.log||[]),mode].slice(-30);putDraft()}
+function slotHTML(side,kind){const a=S.draft[side][kind],n=CAP[kind],nx=mode===side+"-"+kind;
+  return Array.from({length:n},(_,i)=>{const id=a[i];
+    return id?`<button class="slot f" data-rm="${side}-${kind}-${i}" title="Remove ${esc(nm(id))}" aria-label="Remove ${esc(nm(id))}">${pt(H.get(id))}<span class="x">✕</span></button>`
+      :`<button class="slot${nx&&i===a.length?" nx":""}" data-mode="${side}-${kind}" aria-label="${kind==="picks"?"Pick slot":"Ban slot"}"><span class="sn">${kind==="picks"?i+1:""}</span></button>`}).join("")}
+function score(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B=[];
+  for(const h of H.values()){if(u.has(h.id))continue;let s=0,b=0;const why=[],bwhy=[];
+    for(const e of relOf(h.id)){if((e.k==="synergy"||e.k==="combo")&&us.includes(e.o)){s+=e.r;why.push(["p",`${e.k==="combo"?"Combo":"Synergy"} ${nm(e.o)} +${e.r}`])}
+      if(e.k==="counters"&&th.includes(e.o)){s+=e.r;why.push(["p",`Counters ${nm(e.o)} +${e.r}`])}
+      if(e.k==="counteredBy"&&th.includes(e.o)){s-=e.r;why.push(["n",`Countered by ${nm(e.o)} −${e.r}`])}
+      if(e.k==="counters"&&us.includes(e.o)){b+=e.r;bwhy.push(["n",`Counters our ${nm(e.o)} +${e.r}`])}
+      if((e.k==="synergy"||e.k==="combo")&&th.includes(e.o)){b+=e.r;bwhy.push(["n",`Pairs with their ${nm(e.o)} +${e.r}`])}}
+    if(why.length&&(!need||(h.roles||[]).includes(need)||h.flex))P.push({h,s,why});if(bwhy.length)B.push({h,s:b,why:bwhy})}
+  const srt=(a,b)=>b.s-a.s||a.h.name.localeCompare(b.h.name);return[P.sort(srt).slice(0,12),B.sort(srt).slice(0,8)]}
+const whyHTML=w=>`<div class="why">${w.map(([c,t])=>`<span class="${c}">${esc(t)}</span>`).join("")}</div>`;
+const tags=h=>`${h.flex?'<span class="tag g">FLEX</span>':""}${(h.roles||[]).map(r=>`<span class="tag">Pos ${r}</span>`).join("")}`;
+const sgHTML=(l,emp,ban,off=0)=>l.length?l.map((x,i)=>`<button class="sg" data-h="${esc(x.h.id)}"><span class="rk">${i+1+off}</span>${pt(x.h)}<span><b>${esc(x.h.name)}</b> ${tags(x.h)}${whyHTML(x.why)}</span><span class="sc${ban?" bad":""}">${x.s>0?"+":""}${x.s}</span></button>`).join(""):`<p class="empty">${emp}</p>`;
+function renderDraft(){if(document.activeElement!==$("enemy"))$("enemy").value=S.draft.enemy||"";$("iTh").textContent=S.draft.enemy||"Enemy";
+  $("usCount").textContent=`${S.draft.us.picks.length}/5 picks`;$("thCount").textContent=`${S.draft.them.picks.length}/5 picks`;
+  $("usPicks").innerHTML=slotHTML("us","picks");$("usBans").innerHTML=slotHTML("us","bans");$("thPicks").innerHTML=slotHTML("them","picks");$("thBans").innerHTML=slotHTML("them","bans");
+  $("modes").innerHTML=MODES.map(([m,t])=>`<button class="${m===mode?"on":""}${m.startsWith("them")?" th":""}" data-mode="${m}" aria-pressed="${m===mode}">${t}</button>`).join("");
+  const q=$("dq").value.trim().toLowerCase();$("dwall").innerHTML=wallHTML([...H.values()],{draft:true,used:used(),q});jump("dwall",q);
+  $("needRole").innerHTML=[0,1,2,3,4,5].map(p=>`<button class="chip${need===p?" on":""}" data-need="${p}">${p?"Pos "+p:"Any role"}</button>`).join("");
+  const[P,B]=score(),b=P[0];
+  $("bestCard").innerHTML=b?`<div class="mut" style="font-weight:700;margin-bottom:8px">Best pick${need?" for pos "+need:""}</div><div class="best">${pt(b.h)}<div><div class="big">${b.s>0?"+":""}${b.s}</div><h2>${esc(b.h.name)}</h2><div>${tags(b.h)}</div>${whyHTML(b.why)}</div></div>`
+    :`<h2 style="margin:0 0 4px;font-size:22px">Who should we pick?</h2><p class="mut" style="font-size:14px;margin:0">Add heroes to either side and the best pick appears here, ranked from your team's synergy, combo and counter ratings.</p>`;
+  $("sugPick").innerHTML=sgHTML(P.slice(1),P.length?"No other matches yet.":"Nothing yet.",false,1);
+  $("sugBan").innerHTML=sgHTML(B,"Nothing flagged yet.",true)}
+
+/* ---------- intel ---------- */
+function intelCard(id,hot){const h=H.get(id);if(!h)return"";return `<div class="panel ic"><div class="banner">${pt(h)}<div class="cap"><h2>${esc(h.name)}</h2><div>${tags(h)}</div></div></div>${h.note?`<p style="margin:10px 0 0">${esc(h.note)}</p>`:""}${secsHTML(id,false,hot)}</div>`}
+function renderIntel(){const all=new Set([...S.draft.us.picks,...S.draft.them.picks]);
+  $("iUsL").innerHTML=S.draft.us.picks.map(id=>intelCard(id,all)).join("")||'<p class="empty">No picks yet.</p>';
+  $("iThL").innerHTML=S.draft.them.picks.map(id=>intelCard(id,all)).join("")||'<p class="empty">No picks yet.</p>';
+  const lk=[...H.values()].find(h=>h.name.toLowerCase()===$("iq").value.trim().toLowerCase());$("look").innerHTML=lk?`<div style="max-width:640px">${intelCard(lk.id,all)}</div>`:""}
+
+function refresh(){H=heroes();$("hl").innerHTML=[...H.values()].map(h=>`<option value="${esc(h.name)}">`).join("");renderWall();renderDetail();renderInput();renderDraft();renderIntel()}
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.h){if(t.closest("#wall")){if(ADD.k&&sel)quickAdd(t.dataset.h);else location.hash="hero-"+t.dataset.h}
+    else if(t.closest("#dwall"))place(t.dataset.h);else if(t.closest("#iwall"))choose(t.dataset.h);else if(t.classList.contains("sg")){location.hash="hero-"+t.dataset.h;scrollTo(0,0)}return}
+  if(t.dataset.elv){const L=S.links[t.dataset.elv];if(L&&+L.rating!==+t.dataset.v)putLink(t.dataset.elv,{...L,rating:+t.dataset.v,at:Date.now()});return}
+  if(t.dataset.erole){openRole=openRole===t.dataset.erole?null:t.dataset.erole;renderDetail();return}
+  if(t.dataset.ertog){const L=S.links[t.dataset.ertog];if(!L||!sel)return;const pr={...(L.pr&&typeof L.pr==="object"?L.pr:{})},p=+t.dataset.p,r=new Set(roleArr(pr[sel]));r.has(p)?r.delete(p):r.add(p);pr[sel]=[...r].sort();putLink(t.dataset.ertog,{...L,pr});return}
+  if(t.dataset.hadd){ADD.k=ADD.k===t.dataset.hadd?null:t.dataset.hadd;renderDetail();return}
+  if(t.dataset.hty){ADD.t=t.dataset.hty;renderDetail();return}
+  if(t.dataset.hr){ADD.r=+t.dataset.hr;renderDetail();return}
+  if(t.dataset.hrole){const p=+t.dataset.hrole,r=new Set(H.get(sel).roles||[]);r.has(p)?r.delete(p):r.add(p);putMeta(sel,{roles:[...r].sort()});return}
+  if(t.dataset.hflex){putMeta(sel,{flex:!H.get(sel).flex});return}
+  if(t.dataset.cyc){const L=S.links[t.dataset.cyc];if(L)putLink(t.dataset.cyc,{...L,rating:(Math.min(3,Math.max(1,+L.rating||1))%3)+1,at:Date.now()});return}
+  if(t.dataset.hdel){if(t.dataset.sure)delLink(t.dataset.hdel);else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="✕"}},3000)}return}
+  if(t.dataset.gohero){ADD.k=null;location.hash="hero-"+t.dataset.gohero;scrollTo(0,0);return}
+  if(t.id==="themeBtn"){setMode(document.documentElement.dataset.mode==="light"?"dark":"light",true);return}
+  if(t.dataset.box){IN.box=t.dataset.box;renderInput();$("iq2").focus();return}
+  if(t.dataset.kind){IN.k=t.dataset.kind;renderInput();return}
+  if(t.dataset.rate){IN.r=+t.dataset.rate;renderInput();return}
+  if(t.id==="inSwap"){[IN.a,IN.b]=[IN.b,IN.a];renderInput();return}
+  if(t.id==="inCancel"){IN.edit=null;IN.b=null;IN.note="";IN.box="b";renderInput();return}
+  if(t.id==="inSave"){saveEntry();return}
+  if(t.dataset.goedit){Object.assign(IN,{a:t.dataset.goedit,b:null,box:"b",edit:null,note:""});location.hash="input";renderInput();return}
+  if(t.dataset.role){const p=+t.dataset.role,r=new Set(H.get(IN.a).roles||[]);r.has(p)?r.delete(p):r.add(p);putMeta(IN.a,{roles:[...r].sort()});return}
+  if(t.id==="flex"){putMeta(IN.a,{flex:!H.get(IN.a).flex});return}
+  if(t.id==="hhide"){putMeta(IN.a,{hidden:true});IN.a=null;IN.box="a";refresh();return}
+  if(t.dataset.ed){const L=S.links[t.dataset.ed],a=IN.a;if(!L)return;IN.edit=t.dataset.ed;IN.b=L.a===a?L.b:L.a;IN.k=L.type==="counter"?(L.a===a?"counters":"counteredBy"):L.type;IN.r=Math.min(3,Math.max(1,+L.rating||2));IN.note=L.note||"";renderInput();$("editor").scrollIntoView({behavior:"smooth",block:"start"});return}
+  if(t.dataset.del){if(t.dataset.sure)delLink(t.dataset.del);else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Delete"}},3000)}return}
+  if(t.dataset.mode){mode=t.dataset.mode;renderDraft();$("dq").focus();return}
+  if(t.dataset.rm){const[s,k,i]=t.dataset.rm.split("-");S.draft[s][k].splice(+i,1);putDraft();return}
+  if(t.dataset.need){need=+t.dataset.need;renderDraft();return}
+  if(t.id==="undo"){const lg=S.draft.log||[],m=lg.pop();if(m){const[s,k]=m.split("-");S.draft[s][k].pop();putDraft()}return}
+  if(t.id==="reset"){if(t.dataset.sure){const en=S.draft.enemy;S.draft=emptyDraft();S.draft.enemy=en;mode="us-picks";putDraft()}else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Reset"}},3000)}return}
+  if(t.id==="addHero"){const n=($("iq2").value||"").trim();if(!n)return toast("Type the new hero's name in the search box first");
+    const id=slug(n);if(!id)return;if(H.has(id))return toast(n+" already exists");putMeta(id,{custom:true,name:n.slice(0,40),attr:"uni",hidden:false});$("iq2").value="";choose(id);return}
+});
+document.addEventListener("change",e=>{if(e.target.id==="hnote"&&IN.a)putMeta(IN.a,{note:e.target.value.slice(0,2000)});if(e.target.id==="hattr"&&IN.a)putMeta(IN.a,{attr:e.target.value})});
+for(const id of["q","fa","fr"])$(id).addEventListener("input",renderWall);
+$("dq").addEventListener("input",renderDraft);
+$("dq").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=e.target.value.trim().toLowerCase(),u=used();if(!q)return;
+  const m=[...H.values()].filter(h=>!u.has(h.id)&&h.name.toLowerCase().includes(q)).sort((a,b)=>b.name.toLowerCase().startsWith(q)-a.name.toLowerCase().startsWith(q))[0];
+  if(m){e.target.value="";place(m.id)}});
+let enT;$("enemy").addEventListener("input",e=>{clearTimeout(enT);enT=setTimeout(()=>{S.draft.enemy=e.target.value.slice(0,40);putDraft()},600)});
+$("iq").addEventListener("input",renderIntel);
+$("editor").addEventListener("focusout",()=>setTimeout(()=>{if(edHeld&&!$("editor").contains(document.activeElement))renderInput()},0));
+$("editor").addEventListener("input",e=>{if(e.target.id==="inNote")IN.note=e.target.value.slice(0,500)});
+$("editor").addEventListener("keydown",e=>{if(e.target.id==="inNote"&&e.key==="Enter"){e.preventDefault();e.target.blur();saveEntry()}});
+$("iq2").addEventListener("input",renderPicker);
+$("q").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=e.target.value.trim().toLowerCase();if(!q)return;
+  const m=[...H.values()].filter(h=>h.name.toLowerCase().includes(q)).sort((a,b)=>b.name.toLowerCase().startsWith(q)-a.name.toLowerCase().startsWith(q))[0];if(m){if(ADD.k&&sel){quickAdd(m.id);e.target.value="";renderWall()}else location.hash="hero-"+m.id}});
+function setMode(m,save){document.documentElement.dataset.mode=m;$("themeBtn").innerHTML=m==="light"?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  if(save)try{localStorage.setItem("direborn-mode",m)}catch(e){}}
+{let m=null;try{m=localStorage.getItem("direborn-mode")}catch(e){}setMode(m||(document.documentElement.dataset.theme==="light"?"light":"dark"))}
+$("iq2").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=e.target.value.trim().toLowerCase();if(!q)return;
+  const m=[...H.values()].filter(h=>h.name.toLowerCase().includes(q)).sort((a,b)=>b.name.toLowerCase().startsWith(q)-a.name.toLowerCase().startsWith(q))[0];
+  if(m){e.target.value="";choose(m.id)}});
+function route(){const hs=location.hash.slice(1),hp=hs.startsWith("hero-")&&H.has(hs.slice(5));let v=["heroes","input","draft","intel"].includes(hs)?hs:"heroes";
+  const ns=hp?hs.slice(5):null;if(ns!==sel){ADD.k=null;openRole=null}sel=ns;renderDetail();renderWall();
+  for(const s of document.querySelectorAll(".view"))s.classList.toggle("cur",s.id==="v-"+v);
+  for(const a of document.querySelectorAll("nav a"))a.classList.toggle("cur",a.dataset.v===v)}
+addEventListener("hashchange",route);route();
+addEventListener("storage",e=>{if(local&&e.key==="direborn"){loadLocal();refresh()}});
+refresh();
+
+/* ---------- connect ---------- */
+function sync(cls,t){const s=$("sync");s.className="sync "+cls;s.lastElementChild.textContent=t}
+function goLocal(msg){local=true;loadLocal();refresh();sync("bad","This browser only");if(msg!==false)note(msg||"Team sync is not set up here, so changes are saved in this browser only.")}
+function apiBackend(base){const u=p=>base.replace(/\/$/,"")+p,j=(m,p,b)=>fetch(u(p),{method:m,headers:{"Content-Type":"application/json"},body:b===undefined?undefined:JSON.stringify(b)}).then(r=>{if(!r.ok)throw{code:r.status===401||r.status===403?"invalid_argument":"unavailable"};return r.status===204?null:r.json()});
+  return{meta:(id,d)=>j("PUT","/heroes/"+encodeURIComponent(id),d),link:(id,d)=>j("PUT","/links/"+encodeURIComponent(id),d),del:id=>j("DELETE","/links/"+encodeURIComponent(id)),draft:d=>j("PUT","/draft",d),state:()=>j("GET","/state")}}
+async function startApi(base){BE=apiBackend(base);let last="";
+  const pull=async()=>{try{const st=await BE.state(),k=JSON.stringify(st);sync("ok","Live with team");if(k===last)return;last=k;
+      S.meta=st.meta&&typeof st.meta==="object"?st.meta:{};const L={};for(const[i,x]of Object.entries(st.links||{}))if(x&&typeof x.a==="string"&&typeof x.b==="string")L[i]=x;S.links=L;if(!dBusy)S.draft=normDraft(st.draft);refresh()}
+    catch(e){sync("bad","Can't reach team server")}};
+  await pull();setInterval(()=>{if(!document.hidden)pull()},(window.DIREBORN_CONFIG&&+DIREBORN_CONFIG.pollMs)||3000)}
+(async()=>{try{const cfg=window.DIREBORN_CONFIG||{};
+  if(cfg.api)return startApi(cfg.api);
+  if(!window.claude?.use)return goLocal(cfg.localNote);db=await claude.use("db");if(!db)return goLocal();
+  BE={meta:(id,d)=>db.collection("heroes").doc(id).set(d),link:(id,d)=>db.collection("links").doc(id).set(d),del:id=>db.collection("links").doc(id).delete(),draft:d=>db.doc("draft/live").set(d)};
+  const usr=await claude.use("user").catch(()=>null);
+  if(usr?.can){try{if(await usr.can("data.write")===false)note("You can view this board but not edit it. Ask the owner to invite you as an Editor.")}catch(e){}}
+  let fresh=0;const tm=setTimeout(()=>sync("bad","Can't reach team data yet"),10000);
+  const ok=m=>{if(!m.fromCache&&++fresh>=3){clearTimeout(tm);sync("ok","Live with team")}};
+  const err=()=>{clearTimeout(tm);sync("bad","Sync stopped. Reload to reconnect")};
+  db.collection("heroes").onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=d.data();S.meta=m;refresh();ok(s.metadata)},err);
+  db.collection("links").onSnapshot(s=>{const m={};for(const d of s.docs){const x=d.data();if(x&&typeof x.a==="string"&&typeof x.b==="string")m[d.id]=x}S.links=m;refresh();ok(s.metadata)},err);
+  db.doc("draft/live").onSnapshot(s=>{if(!dBusy)S.draft=normDraft(s.exists?s.data():null);renderDraft();renderIntel();ok(s.metadata)},err);
+}catch(e){goLocal()}})();
+}
+</script>
+</body>
+</html>
