@@ -8,6 +8,7 @@ const NAV = [
   { to: '/results', label: 'Results' },
   { to: '/schedule', label: 'Schedule' },
   { to: '/circuit', label: 'Pro Circuit' },
+  { to: '/stats', label: 'Stats' },
 ]
 
 /** Header shared by every page: brand, the sections (plus the Draft Simulator), and the admin controls. */

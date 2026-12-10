@@ -16,6 +16,7 @@ import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { Results } from './pages/Results'
 import { Schedule } from './pages/Schedule'
+import { Stats } from './pages/Stats'
 import { TournamentPage } from './pages/TournamentPage'
 
 export default function App() {
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/results" element={page(<Results now={now} />)} />
             <Route path="/schedule" element={page(<Schedule now={now} />)} />
             <Route path="/circuit" element={page(<Circuit now={now} />)} />
+            <Route path="/stats" element={page(<Stats />)} />
             <Route path="/calendar" element={page(<Calendar now={now} />)} />
             <Route path="/tournaments" element={page(<ChooseTournaments now={now} />)} />
             <Route path="/tournaments/:id" element={page(<TournamentPage now={now} />)} />
