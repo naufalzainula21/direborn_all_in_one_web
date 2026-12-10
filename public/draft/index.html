@@ -73,6 +73,10 @@ h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:6px 0 4px;letter-spa
 .prow{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;font-size:13px}.prow .pt{width:64px}
 .prow.hot{background:var(--onG);border-radius:8px;padding:4px}
 .wrp{font-weight:800}.wrp.up{color:var(--ok)}.wrp.dn{color:var(--bad)}.wrp.lo{opacity:.5}
+.srcsw{display:flex;gap:3px;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.srcsw button{min-height:30px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--mut);font-size:13px;font-weight:700;white-space:nowrap}
+.srcsw button.on{background:var(--p1);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.srcsw button[data-src=our].on{color:var(--us)}.srcsw button[data-src=pro].on{color:var(--gold)}
 .pline{font-size:13px;color:var(--mut);margin-top:8px}
 /* portraits */
 .pt{position:relative;display:block;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--well2);flex:none}
@@ -195,7 +199,7 @@ form.add .full{grid-column:1/-1}
 @media(max-width:1000px){.dlay{grid-template-columns:minmax(0,1fr)}.picker{position:static}.pwall{max-height:none}.dlay .picker{order:-1}}
 @media(max-width:800px){.two,.intel,.teams{grid-template-columns:minmax(0,1fr)}.sticky{position:static;max-height:none}.best{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:800px){.hhead,.hcols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:720px){.sh{position:relative}.sb{top:0}.sh-in{padding:8px 16px}.sh-brand img{height:34px}.sh-brand small{display:none}.sh-act{margin-left:auto}.sh-ghost span{display:none}.sh-ghost{padding:0 12px}.sh-nav{order:3;width:100%;margin-left:0}.sh-nav a{flex:1;justify-content:center;padding:0 8px}.sb-in{display:flex;padding:0 14px}.sb-t{display:none}#dnav{flex:1}#dnav a{flex:1;justify-content:center;padding:0 6px}}
+@media(max-width:720px){.sh{position:relative}.sb{top:0}.sh-in{padding:8px 16px}.sh-brand img{height:34px}.sh-brand small{display:none}.sh-act{margin-left:auto}.sh-ghost span{display:none}.sh-ghost{padding:0 12px}.sh-nav{order:3;width:100%;margin-left:0}.sh-nav a{flex:1;justify-content:center;padding:0 8px}.sb-in{display:flex;flex-wrap:wrap;padding:0 14px;gap:0}.sb-t{display:none}#dnav{flex:1 1 100%;order:2}#dnav a{flex:1;justify-content:center;padding:10px 6px}.sb-r{flex:1 1 100%;order:1;justify-content:space-between;padding-top:6px}}
 @media(max-width:600px){.types{grid-template-columns:repeat(2,minmax(0,1fr))}form.add{grid-template-columns:minmax(0,1fr)}.modes{grid-template-columns:repeat(2,minmax(0,1fr))}.picks{gap:4px}.sync span{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -214,7 +218,7 @@ form.add .full{grid-column:1/-1}
   <div class="sb-in">
     <span class="sb-t">Draft Simulator</span>
     <nav id="dnav" aria-label="Draft Simulator"><a href="#heroes" data-v="heroes">Heroes</a><a href="#input" data-v="input">Input</a><a href="#draft" data-v="draft">Draft</a><a href="#intel" data-v="intel">Intel</a></nav>
-    <div class="sb-r"><div class="sync" id="sync"><i></i><span>Connecting…</span></div><button class="tbtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button></div>
+    <div class="sb-r"><div class="srcsw" id="srcsw" role="group" aria-label="Data source"><button type="button" data-src="our">Our data</button><button type="button" data-src="pro" id="srcPro">Pro data</button></div><div class="sync" id="sync"><i></i><span>Connecting…</span></div><button class="tbtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button></div>
   </div>
 </div>
 <main>
@@ -257,9 +261,8 @@ form.add .full{grid-column:1/-1}
     <div class="dlay">
       <div>
         <div class="panel" id="bestCard"></div>
-        <div class="panel" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>More picks</b> <span class="otag">Our data</span><div class="tabs" id="needRole"></div></div><div class="list" id="sugPick"></div></div>
-        <div class="panel" style="margin-top:14px"><b>Ban suggestions</b> <span class="otag">Our data</span><div class="mut">Heroes that counter our picks or pair with theirs.</div><div class="list" id="sugBan"></div></div>
-        <div class="panel pro" style="margin-top:14px" id="proDraft"></div>
+        <div class="panel" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>More picks</b> <span class="srcl"></span><div class="tabs" id="needRole"></div></div><div class="list" id="sugPick"></div></div>
+        <div class="panel" style="margin-top:14px"><b>Ban suggestions</b> <span class="srcl"></span><div class="mut" id="banSub">Heroes that counter our picks or pair with theirs.</div><div class="list" id="sugBan"></div></div>
       </div>
       <div class="panel picker">
         <div class="modes" id="modes"></div>
@@ -369,10 +372,10 @@ function renderDetail(){const d=$("hpage"),h=H.get(sel);$("wall").closest(".pick
     <div class="mut" style="font-weight:700;margin-bottom:4px">Role</div>
     <div class="row" style="margin:0">${[1,2,3,4,5].map(p=>`<button class="chip${roles.includes(p)?" on":""}" data-hrole="${p}" aria-pressed="${roles.includes(p)}">Pos ${p}</button>`).join("")}${h.flex?'<span class="autoflex">Flex</span>':'<span class="autoflex off">Flex at 2+ roles</span>'}</div>
     <div class="row" style="margin-top:12px"><button data-goedit="${esc(h.id)}">Notes and full editor</button></div></div></div>
-  ${h.note?`<div class="panel" style="margin-bottom:14px"><b>Team notes</b><p style="margin:6px 0 0;white-space:pre-wrap">${esc(h.note)}</p></div>`:""}
+  ${SRC==="pro"&&PRO?proHeroHTML(h.id):`${h.note?`<div class="panel" style="margin-bottom:14px"><b>Team notes</b><p style="margin:6px 0 0;white-space:pre-wrap">${esc(h.note)}</p></div>`:""}
   <div class="hcols"><div class="panel">${secHead("counters","Counter of","heroes "+esc(h.name)+" beats")}${rowsHTML(good,"Nothing entered yet.")}</div>
   <div class="panel">${secHead("counteredBy","Countered by","heroes that beat "+esc(h.name))}${rowsHTML(by,"Nothing entered yet.")}</div>
-  <div class="panel">${secHead("syn","Synergy / Combo")}${rowsHTML(syn,"Nothing entered yet.")}</div></div>${proHeroHTML(h.id)}`}
+  <div class="panel">${secHead("syn","Synergy / Combo")}${rowsHTML(syn,"Nothing entered yet.")}</div></div>`}`}
 function quickAdd(o){if(!sel||!ADD.k||!H.has(o))return;if(o===sel)return toast("Pick a different hero");
   const k=ADD.k==="syn"?ADD.t:ADD.k,a=sel,d=k==="counters"?{type:"counter",a,b:o}:k==="counteredBy"?{type:"counter",a:o,b:a}:{type:k,a,b:o};
   const dup=Object.entries(S.links).find(([,l])=>l.type===d.type&&((l.a===d.a&&l.b===d.b)||(d.type!=="counter"&&l.a===d.b&&l.b===d.a)));
@@ -436,14 +439,14 @@ function renderDraft(){if(document.activeElement!==$("enemy"))$("enemy").value=S
   $("modes").innerHTML=MODES.map(([m,t])=>`<button class="${m===mode?"on":""}${m.startsWith("them")?" th":""}" data-mode="${m}" aria-pressed="${m===mode}">${t}</button>`).join("");
   const q=$("dq").value.trim().toLowerCase();$("dwall").innerHTML=wallHTML([...H.values()],{draft:true,used:used(),q});jump("dwall",q);
   $("needRole").innerHTML=[0,1,2,3,4,5].map(p=>`<button class="chip${need===p?" on":""}" data-need="${p}">${p?"Pos "+p:"Any role"}</button>`).join("");
-  const[P,B]=score(),b=P[0];
-  $("bestCard").innerHTML=b?`<div class="mut" style="font-weight:700;margin-bottom:8px">Best pick${need?" for pos "+need:""} <span class="otag">Our data</span></div><div class="best">${pt(b.h)}<div><div class="big">${b.s>0?"+":""}${b.s}</div><h2>${esc(b.h.name)}</h2><div>${tags(b.h)}</div>${whyHTML(b.why)}</div></div>`
-    :`<h2 style="margin:0 0 4px;font-size:22px">Who should we pick?</h2><p class="mut" style="font-size:14px;margin:0">Add heroes to either side and the best pick appears here, ranked from your team's synergy, combo and counter ratings.</p>`;
+  const pro=SRC==="pro"&&PRO,[P,B]=pro?proLists():score(),b=P[0];
+  $("bestCard").innerHTML=b?`<div class="mut" style="font-weight:700;margin-bottom:8px">Best pick${need?" for pos "+need:""} ${srcTag()}</div><div class="best">${pt(b.h)}<div><div class="big">${b.s>0?"+":""}${b.s}</div><h2>${esc(b.h.name)}</h2><div>${tags(b.h)}</div>${whyHTML(b.why)}</div></div>`
+    :`<h2 style="margin:0 0 4px;font-size:22px">Who should we pick?</h2><p class="mut" style="font-size:14px;margin:0">${pro?"Nothing to suggest for this role from pro games yet.":"Add heroes to either side and the best pick appears here, ranked from your team's synergy, combo and counter ratings."}</p>`;
   $("sugPick").innerHTML=sgHTML(P.slice(1),P.length?"No other matches yet.":"Nothing yet.",false,1);
-  $("sugBan").innerHTML=sgHTML(B,"Nothing flagged yet.",true);$("proDraft").innerHTML=proDraftHTML()}
+  $("sugBan").innerHTML=sgHTML(B,"Nothing flagged yet.",true);srcLabels()}
 
 /* ---------- intel ---------- */
-function intelCard(id,hot){const h=H.get(id);if(!h)return"";return `<div class="panel ic"><div class="banner">${pt(h)}<div class="cap"><h2>${esc(h.name)}</h2><div>${tags(h)}</div></div></div>${h.note?`<p style="margin:10px 0 0">${esc(h.note)}</p>`:""}${secsHTML(id,false,hot)}${proIntelHTML(id,hot)}</div>`}
+function intelCard(id,hot){const h=H.get(id);if(!h)return"";return `<div class="panel ic"><div class="banner">${pt(h)}<div class="cap"><h2>${esc(h.name)}</h2><div>${tags(h)}</div></div></div>${SRC==="pro"&&PRO?(proIntelHTML(id,hot)||'<p class="empty">Not played in these pro games.</p>'):`${h.note?`<p style="margin:10px 0 0">${esc(h.note)}</p>`:""}${secsHTML(id,false,hot)}`}</div>`}
 function renderIntel(){const all=new Set([...S.draft.us.picks,...S.draft.them.picks]);
   $("iUsL").innerHTML=S.draft.us.picks.map(id=>intelCard(id,all)).join("")||'<p class="empty">No picks yet.</p>';
   $("iThL").innerHTML=S.draft.them.picks.map(id=>intelCard(id,all)).join("")||'<p class="empty">No picks yet.</p>';
@@ -462,9 +465,9 @@ async function loadPro(){const c=(window.DIREBORN_CONFIG||{}).pro;if(!c||!c.url)
     const vs=new Map(),pair=new Map();
     for(const m of D.matchups){const a=idOf.get(m.a),b=idOf.get(m.b);if(a&&b)vs.set(a+"|"+b,m)}
     for(const m of D.pairs){const a=idOf.get(m.a),b=idOf.get(m.b);if(a&&b){pair.set(a+"|"+b,m);pair.set(b+"|"+a,m)}}
-    PRO={label:c.label||D.league.name,games:D.games,byDid,vs,pair,all:D};refresh()}catch(e){}}
+    PRO={label:c.label||D.league.name,short:c.short||"",games:D.games,byDid,vs,pair,all:D};refresh()}catch(e){}}
 function proRows(id,list){return list.map(([o,m])=>`<div class="prow">${pt(H.get(o))}<span>${esc(nm(o))}</span><span>${proWR(m.wins,m.games,3)} <span class="mut">${m.games}g</span></span></div>`).join("")}
-function proHeroHTML(id){if(!PRO)return"";const p=PRO.byDid.get(id),head=`<div class="panel pro" style="margin-top:14px"><b>${esc(PRO.label)}</b> <span class="ptag">Pro data</span><div class="mut">${PRO.games} pro games. Separate from the team's own entries above.</div>`;
+function proHeroHTML(id){if(!PRO)return"";const p=PRO.byDid.get(id),head=`<div class="panel pro" style="margin-top:14px"><b>${esc(PRO.label)}</b> <span class="ptag">Pro data</span><div class="mut">${PRO.games} pro games. Switch to Our data for the team's own entries.</div>`;
   if(!p||!(p.picks+p.bans))return head+`<p class="empty">Not picked or banned in this tournament.</p></div>`;
   const main=(p.pos||[])[0],edge=m=>2*m.wins-m.games,vs=[],with_=[];
   for(const[k,m]of PRO.vs){const[a,b]=k.split("|");if(a===id)vs.push([b,m])}
@@ -487,15 +490,21 @@ function proScore(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[
     if(why.length)P.push({h:H.get(id),s:Math.round(s+base),why:[...why,["",`${proPct(p.wins,p.picks)}% overall (${p.picks}g)`]]});
     if(bwhy.length)B.push({h:H.get(id),s:Math.round(b+cont/10),why:[...bwhy,["",`contested ${cont}%`]]})}
   const srt=(a,b)=>b.s-a.s||a.h.name.localeCompare(b.h.name);return[P.sort(srt).slice(0,8),B.sort(srt).slice(0,6)]}
-function proDraftHTML(){if(!PRO)return `<b>Pro data</b> <span class="ptag">Pro data</span><p class="empty">Loading tournament stats…</p>`;
-  const u=used(),avail=[...PRO.byDid].filter(([id])=>!u.has(id)&&H.has(id));let[P,B]=proScore();const any=S.draft.us.picks.length+S.draft.them.picks.length;
-  if(!P.length){P=avail.filter(([,p])=>p.picks>=10&&(!need||(p.pos||[]).some(x=>x.pos===need&&x.games>=p.picks*.25))).sort((a,b)=>b[1].wins/b[1].picks-a[1].wins/a[1].picks).slice(0,6)
+function proLists(){const u=used(),avail=[...PRO.byDid].filter(([id])=>!u.has(id)&&H.has(id));let[P,B]=proScore();
+  if(!P.length){P=avail.filter(([,p])=>p.picks>=10&&(!need||(p.pos||[]).some(x=>x.pos===need&&x.games>=p.picks*.25))).sort((a,b)=>b[1].wins/b[1].picks-a[1].wins/a[1].picks).slice(0,8)
     .map(([id,p])=>({h:H.get(id),s:proPct(p.wins,p.picks)-50,why:[["",`${proPct(p.wins,p.picks)}% win rate in ${p.picks} games`]]}))}
   if(!B.length){B=avail.sort((a,b)=>(b[1].picks+b[1].bans)-(a[1].picks+a[1].bans)).slice(0,6)
     .map(([id,p])=>({h:H.get(id),s:proPct(p.picks+p.bans,PRO.games),why:[["",`picked or banned in ${proPct(p.picks+p.bans,PRO.games)}% of games`]]}))}
-  return `<b>${esc(PRO.label)}</b> <span class="ptag">Pro data</span><div class="mut">${any?"From pro results against and alongside the heroes in this draft.":"Nothing in the draft yet: strongest and most contested heroes still open."} ${PRO.games} games. Separate from our data.</div>
-  <div style="margin-top:10px;font-weight:700">Picks${need?" for pos "+need:""}</div><div class="list">${sgHTML(P,"No pro data for these heroes yet.")}</div>
-  <div style="margin-top:12px;font-weight:700">Bans</div><div class="list">${sgHTML(B,"Nothing flagged.",true)}</div>`}
+  return[P,B]}
+/* ---------- data source switch: our data or pro data, one at a time ---------- */
+let SRC="our";try{SRC=localStorage.getItem("direborn-src")==="pro"?"pro":"our"}catch(e){}
+const srcTag=()=>SRC==="pro"&&PRO?`<span class="ptag">${esc(PRO.label)}</span>`:'<span class="otag">Our data</span>';
+function srcLabels(){for(const e of document.querySelectorAll(".srcl"))e.outerHTML=`<span class="srcl">${srcTag()}</span>`;
+  $("banSub").textContent=SRC==="pro"&&PRO?(S.draft.us.picks.length+S.draft.them.picks.length?"Heroes with strong pro results against our picks or alongside theirs.":"Most contested heroes still open."):"Heroes that counter our picks or pair with theirs.";
+  if(PRO)$("srcPro").textContent=PRO.short||PRO.label;
+  for(const x of document.querySelectorAll("#srcsw button")){const on=x.dataset.src===SRC;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)}
+  $("srcPro").disabled=!PRO}
+function setSrc(v){SRC=v==="pro"?"pro":"our";try{localStorage.setItem("direborn-src",SRC)}catch(e){}refresh()}
 function proIntelHTML(id,hot){if(!PRO)return"";const p=PRO.byDid.get(id);if(!p)return"";
   const side=x=>S.draft.us.picks.includes(x)?"us":S.draft.them.picks.includes(x)?"them":"",me=side(id),rows=[];
   for(const o of hot||[]){if(o===id)continue;const same=me&&side(o)===me,m=same?PRO.pair.get(id+"|"+o):PRO.vs.get(id+"|"+o);if(m)rows.push([o,m,same?"with":"vs"])}
@@ -533,6 +542,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.dataset.mode){mode=t.dataset.mode;renderDraft();$("dq").focus();return}
   if(t.dataset.rm){const[s,k,i]=t.dataset.rm.split("-");S.draft[s][k].splice(+i,1);putDraft();return}
   if(t.dataset.need){need=+t.dataset.need;renderDraft();return}
+  if(t.dataset.src){setSrc(t.dataset.src);return}
   if(t.id==="undo"){const lg=S.draft.log||[],m=lg.pop();if(m){const[s,k]=m.split("-");S.draft[s][k].pop();putDraft()}return}
   if(t.id==="reset"){if(t.dataset.sure){const en=S.draft.enemy;S.draft=emptyDraft();S.draft.enemy=en;mode="us-picks";putDraft()}else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Reset"}},3000)}return}
   if(t.id==="addHero"){const n=($("iq2").value||"").trim();if(!n)return toast("Type the new hero's name in the search box first");

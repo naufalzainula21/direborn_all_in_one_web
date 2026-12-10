@@ -4,6 +4,6 @@
 window.DIREBORN_CONFIG = {
   api: "/api/draft",
   pollMs: 3000,
-  // Pro data: read-only tournament stats shown in their own "Pro data" panels.
-  pro: { url: "/data/stats/dreamleague-s30.json", label: "DreamLeague Season 30" }
+  // Pro data: read-only tournament stats switch between it and Our data in the bar.
+  pro: { url: "/data/stats/dreamleague-s30.json", label: "DreamLeague Season 30", short: "DreamLeague S30" }
 };
