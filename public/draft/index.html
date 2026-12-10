@@ -63,6 +63,17 @@ h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:6px 0 4px;letter-spa
 .panel{background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:16px}
 .mut{color:var(--mut);font-size:13px}
 .note-bar{background:var(--warn);border:1px solid var(--warnL);border-radius:12px;padding:9px 14px;margin-bottom:14px;font-size:14px;display:none}
+/* pro data (tournament stats), kept apart from the team's own data */
+.pro{border-top:3px solid var(--gold)}
+.ptag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:1px 7px;border-radius:5px;background:var(--onG);color:var(--gold);border:1px solid var(--gold);vertical-align:middle}
+.otag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:1px 7px;border-radius:5px;background:var(--onR);color:var(--us);border:1px solid var(--us);vertical-align:middle}
+.pstats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.pstats span{background:var(--p2);border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13px}.pstats b{font-weight:800}
+.pcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:10px}
+.pcols h4{margin:0 0 6px;font-size:13px;color:var(--mut)}
+.prow{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;font-size:13px}.prow .pt{width:64px}
+.prow.hot{background:var(--onG);border-radius:8px;padding:4px}
+.wrp{font-weight:800}.wrp.up{color:var(--ok)}.wrp.dn{color:var(--bad)}.wrp.lo{opacity:.5}
+.pline{font-size:13px;color:var(--mut);margin-top:8px}
 /* portraits */
 .pt{position:relative;display:block;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--well2);flex:none}
 .pt.sp{background-image:var(--sheet);background-repeat:no-repeat}
@@ -246,8 +257,9 @@ form.add .full{grid-column:1/-1}
     <div class="dlay">
       <div>
         <div class="panel" id="bestCard"></div>
-        <div class="panel" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>More picks</b><div class="tabs" id="needRole"></div></div><div class="list" id="sugPick"></div></div>
-        <div class="panel" style="margin-top:14px"><b>Ban suggestions</b><div class="mut">Heroes that counter our picks or pair with theirs.</div><div class="list" id="sugBan"></div></div>
+        <div class="panel" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>More picks</b> <span class="otag">Our data</span><div class="tabs" id="needRole"></div></div><div class="list" id="sugPick"></div></div>
+        <div class="panel" style="margin-top:14px"><b>Ban suggestions</b> <span class="otag">Our data</span><div class="mut">Heroes that counter our picks or pair with theirs.</div><div class="list" id="sugBan"></div></div>
+        <div class="panel pro" style="margin-top:14px" id="proDraft"></div>
       </div>
       <div class="panel picker">
         <div class="modes" id="modes"></div>
@@ -360,7 +372,7 @@ function renderDetail(){const d=$("hpage"),h=H.get(sel);$("wall").closest(".pick
   ${h.note?`<div class="panel" style="margin-bottom:14px"><b>Team notes</b><p style="margin:6px 0 0;white-space:pre-wrap">${esc(h.note)}</p></div>`:""}
   <div class="hcols"><div class="panel">${secHead("counters","Counter of","heroes "+esc(h.name)+" beats")}${rowsHTML(good,"Nothing entered yet.")}</div>
   <div class="panel">${secHead("counteredBy","Countered by","heroes that beat "+esc(h.name))}${rowsHTML(by,"Nothing entered yet.")}</div>
-  <div class="panel">${secHead("syn","Synergy / Combo")}${rowsHTML(syn,"Nothing entered yet.")}</div></div>`}
+  <div class="panel">${secHead("syn","Synergy / Combo")}${rowsHTML(syn,"Nothing entered yet.")}</div></div>${proHeroHTML(h.id)}`}
 function quickAdd(o){if(!sel||!ADD.k||!H.has(o))return;if(o===sel)return toast("Pick a different hero");
   const k=ADD.k==="syn"?ADD.t:ADD.k,a=sel,d=k==="counters"?{type:"counter",a,b:o}:k==="counteredBy"?{type:"counter",a:o,b:a}:{type:k,a,b:o};
   const dup=Object.entries(S.links).find(([,l])=>l.type===d.type&&((l.a===d.a&&l.b===d.b)||(d.type!=="counter"&&l.a===d.b&&l.b===d.a)));
@@ -425,18 +437,69 @@ function renderDraft(){if(document.activeElement!==$("enemy"))$("enemy").value=S
   const q=$("dq").value.trim().toLowerCase();$("dwall").innerHTML=wallHTML([...H.values()],{draft:true,used:used(),q});jump("dwall",q);
   $("needRole").innerHTML=[0,1,2,3,4,5].map(p=>`<button class="chip${need===p?" on":""}" data-need="${p}">${p?"Pos "+p:"Any role"}</button>`).join("");
   const[P,B]=score(),b=P[0];
-  $("bestCard").innerHTML=b?`<div class="mut" style="font-weight:700;margin-bottom:8px">Best pick${need?" for pos "+need:""}</div><div class="best">${pt(b.h)}<div><div class="big">${b.s>0?"+":""}${b.s}</div><h2>${esc(b.h.name)}</h2><div>${tags(b.h)}</div>${whyHTML(b.why)}</div></div>`
+  $("bestCard").innerHTML=b?`<div class="mut" style="font-weight:700;margin-bottom:8px">Best pick${need?" for pos "+need:""} <span class="otag">Our data</span></div><div class="best">${pt(b.h)}<div><div class="big">${b.s>0?"+":""}${b.s}</div><h2>${esc(b.h.name)}</h2><div>${tags(b.h)}</div>${whyHTML(b.why)}</div></div>`
     :`<h2 style="margin:0 0 4px;font-size:22px">Who should we pick?</h2><p class="mut" style="font-size:14px;margin:0">Add heroes to either side and the best pick appears here, ranked from your team's synergy, combo and counter ratings.</p>`;
   $("sugPick").innerHTML=sgHTML(P.slice(1),P.length?"No other matches yet.":"Nothing yet.",false,1);
-  $("sugBan").innerHTML=sgHTML(B,"Nothing flagged yet.",true)}
+  $("sugBan").innerHTML=sgHTML(B,"Nothing flagged yet.",true);$("proDraft").innerHTML=proDraftHTML()}
 
 /* ---------- intel ---------- */
-function intelCard(id,hot){const h=H.get(id);if(!h)return"";return `<div class="panel ic"><div class="banner">${pt(h)}<div class="cap"><h2>${esc(h.name)}</h2><div>${tags(h)}</div></div></div>${h.note?`<p style="margin:10px 0 0">${esc(h.note)}</p>`:""}${secsHTML(id,false,hot)}</div>`}
+function intelCard(id,hot){const h=H.get(id);if(!h)return"";return `<div class="panel ic"><div class="banner">${pt(h)}<div class="cap"><h2>${esc(h.name)}</h2><div>${tags(h)}</div></div></div>${h.note?`<p style="margin:10px 0 0">${esc(h.note)}</p>`:""}${secsHTML(id,false,hot)}${proIntelHTML(id,hot)}</div>`}
 function renderIntel(){const all=new Set([...S.draft.us.picks,...S.draft.them.picks]);
   $("iUsL").innerHTML=S.draft.us.picks.map(id=>intelCard(id,all)).join("")||'<p class="empty">No picks yet.</p>';
   $("iThL").innerHTML=S.draft.them.picks.map(id=>intelCard(id,all)).join("")||'<p class="empty">No picks yet.</p>';
   const lk=[...H.values()].find(h=>h.name.toLowerCase()===$("iq").value.trim().toLowerCase());$("look").innerHTML=lk?`<div style="max-width:640px">${intelCard(lk.id,all)}</div>`:""}
 
+
+/* ---------- pro data (tournament stats from OpenDota) ----------
+   Read-only and kept apart from the team's data: own panels, own lists, never mixed into "Our data" scores. */
+let PRO=null;
+const PRO_ALIAS={"Outworld Destroyer":"Outworld Devourer","Ringmaster":"Ring Master"};
+const proPct=(w,g)=>g?Math.round(100*w/g):0;
+const proWR=(w,g,min=5)=>{const v=proPct(w,g);return `<span class="wrp ${g<min?"lo":v>=55?"up":v<=45?"dn":""}" title="${w} wins in ${g} games">${v}%</span>`};
+async function loadPro(){const c=(window.DIREBORN_CONFIG||{}).pro;if(!c||!c.url)return;
+  try{const r=await fetch(c.url);if(!r.ok)return;const D=await r.json(),idOf=new Map(),byDid=new Map();
+    for(const h of D.heroes){const n=PRO_ALIAS[h.name]||h.name,did=KEEP[n]||slug(n);idOf.set(h.id,did);byDid.set(did,h)}
+    const vs=new Map(),pair=new Map();
+    for(const m of D.matchups){const a=idOf.get(m.a),b=idOf.get(m.b);if(a&&b)vs.set(a+"|"+b,m)}
+    for(const m of D.pairs){const a=idOf.get(m.a),b=idOf.get(m.b);if(a&&b){pair.set(a+"|"+b,m);pair.set(b+"|"+a,m)}}
+    PRO={label:c.label||D.league.name,games:D.games,byDid,vs,pair,all:D};refresh()}catch(e){}}
+function proRows(id,list){return list.map(([o,m])=>`<div class="prow">${pt(H.get(o))}<span>${esc(nm(o))}</span><span>${proWR(m.wins,m.games,3)} <span class="mut">${m.games}g</span></span></div>`).join("")}
+function proHeroHTML(id){if(!PRO)return"";const p=PRO.byDid.get(id),head=`<div class="panel pro" style="margin-top:14px"><b>${esc(PRO.label)}</b> <span class="ptag">Pro data</span><div class="mut">${PRO.games} pro games. Separate from the team's own entries above.</div>`;
+  if(!p||!(p.picks+p.bans))return head+`<p class="empty">Not picked or banned in this tournament.</p></div>`;
+  const main=(p.pos||[])[0],edge=m=>2*m.wins-m.games,vs=[],with_=[];
+  for(const[k,m]of PRO.vs){const[a,b]=k.split("|");if(a===id)vs.push([b,m])}
+  for(const[k,m]of PRO.pair){const[a,b]=k.split("|");if(a===id)with_.push([b,m])}
+  const good=vs.filter(x=>edge(x[1])>0).sort((x,y)=>edge(y[1])-edge(x[1])||y[1].games-x[1].games).slice(0,5),
+    bad=vs.filter(x=>edge(x[1])<0).sort((x,y)=>edge(x[1])-edge(y[1])||y[1].games-x[1].games).slice(0,5),
+    w=with_.sort((x,y)=>y[1].games-x[1].games||y[1].wins-x[1].wins).slice(0,5);
+  return head+`<div class="pstats"><span>Picks <b>${p.picks}</b></span><span>Win rate ${p.picks?proWR(p.wins,p.picks):"–"}</span><span>Bans <b>${p.bans}</b></span><span>Contest <b>${proPct(p.picks+p.bans,PRO.games)}%</b></span>${main?`<span>Mostly <b>Pos ${main.pos}</b> (${proPct(main.games,p.picks)}%)</span>`:""}${p.firstPicks?`<span>First pick <b>${p.firstPicks}×</b></span>`:""}</div>
+  <div class="pcols"><div><h4>Did well against</h4>${proRows(id,good)||'<p class="empty">Nothing with 3+ games.</p>'}</div>
+  <div><h4>Struggled against</h4>${proRows(id,bad)||'<p class="empty">Nothing with 3+ games.</p>'}</div>
+  <div><h4>Played most with</h4>${proRows(id,w)||'<p class="empty">No pair with 3+ games.</p>'}</div></div></div>`}
+function proScore(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B=[];
+  for(const[id,p]of PRO.byDid){if(u.has(id)||!H.has(id))continue;let s=0,b=0;const why=[],bwhy=[];
+    for(const e of th){const m=PRO.vs.get(id+"|"+e);if(m){const d=proPct(m.wins,m.games)-50;s+=d*Math.min(m.games,6)/6;why.push([d>=0?"p":"n",`vs ${nm(e)} ${proPct(m.wins,m.games)}% (${m.games}g)`])}
+      const q=PRO.pair.get(id+"|"+e);if(q){const d=proPct(q.wins,q.games)-50;if(d>0){b+=d*Math.min(q.games,6)/6;bwhy.push(["n",`with their ${nm(e)} ${proPct(q.wins,q.games)}% (${q.games}g)`])}}}
+    for(const e of us){const m=PRO.pair.get(id+"|"+e);if(m){const d=proPct(m.wins,m.games)-50;s+=d*Math.min(m.games,6)/6;why.push([d>=0?"p":"n",`with ${nm(e)} ${proPct(m.wins,m.games)}% (${m.games}g)`])}
+      const q=PRO.vs.get(id+"|"+e);if(q){const d=proPct(q.wins,q.games)-50;if(d>0){b+=d*Math.min(q.games,6)/6;bwhy.push(["n",`vs our ${nm(e)} ${proPct(q.wins,q.games)}% (${q.games}g)`])}}}
+    const main=(p.pos||[])[0];if(need&&!(p.pos||[]).some(x=>x.pos===need&&x.games>=Math.max(1,p.picks*.25)))continue;
+    const base=p.picks>=10?(proPct(p.wins,p.picks)-50)/2:0,cont=proPct(p.picks+p.bans,PRO.games);
+    if(why.length)P.push({h:H.get(id),s:Math.round(s+base),why:[...why,["",`${proPct(p.wins,p.picks)}% overall (${p.picks}g)`]]});
+    if(bwhy.length)B.push({h:H.get(id),s:Math.round(b+cont/10),why:[...bwhy,["",`contested ${cont}%`]]})}
+  const srt=(a,b)=>b.s-a.s||a.h.name.localeCompare(b.h.name);return[P.sort(srt).slice(0,8),B.sort(srt).slice(0,6)]}
+function proDraftHTML(){if(!PRO)return `<b>Pro data</b> <span class="ptag">Pro data</span><p class="empty">Loading tournament stats…</p>`;
+  const u=used(),avail=[...PRO.byDid].filter(([id])=>!u.has(id)&&H.has(id));let[P,B]=proScore();const any=S.draft.us.picks.length+S.draft.them.picks.length;
+  if(!P.length){P=avail.filter(([,p])=>p.picks>=10&&(!need||(p.pos||[]).some(x=>x.pos===need&&x.games>=p.picks*.25))).sort((a,b)=>b[1].wins/b[1].picks-a[1].wins/a[1].picks).slice(0,6)
+    .map(([id,p])=>({h:H.get(id),s:proPct(p.wins,p.picks)-50,why:[["",`${proPct(p.wins,p.picks)}% win rate in ${p.picks} games`]]}))}
+  if(!B.length){B=avail.sort((a,b)=>(b[1].picks+b[1].bans)-(a[1].picks+a[1].bans)).slice(0,6)
+    .map(([id,p])=>({h:H.get(id),s:proPct(p.picks+p.bans,PRO.games),why:[["",`picked or banned in ${proPct(p.picks+p.bans,PRO.games)}% of games`]]}))}
+  return `<b>${esc(PRO.label)}</b> <span class="ptag">Pro data</span><div class="mut">${any?"From pro results against and alongside the heroes in this draft.":"Nothing in the draft yet: strongest and most contested heroes still open."} ${PRO.games} games. Separate from our data.</div>
+  <div style="margin-top:10px;font-weight:700">Picks${need?" for pos "+need:""}</div><div class="list">${sgHTML(P,"No pro data for these heroes yet.")}</div>
+  <div style="margin-top:12px;font-weight:700">Bans</div><div class="list">${sgHTML(B,"Nothing flagged.",true)}</div>`}
+function proIntelHTML(id,hot){if(!PRO)return"";const p=PRO.byDid.get(id);if(!p)return"";
+  const side=x=>S.draft.us.picks.includes(x)?"us":S.draft.them.picks.includes(x)?"them":"",me=side(id),rows=[];
+  for(const o of hot||[]){if(o===id)continue;const same=me&&side(o)===me,m=same?PRO.pair.get(id+"|"+o):PRO.vs.get(id+"|"+o);if(m)rows.push([o,m,same?"with":"vs"])}
+  return `<div class="pline"><span class="ptag">Pro</span> ${p.picks} picks · ${p.picks?proWR(p.wins,p.picks):"–"} win · ${p.bans} bans${rows.length?"<br>"+rows.map(([o,m,k])=>`${k} ${esc(nm(o))} ${proWR(m.wins,m.games,3)} (${m.games}g)`).join(" · "):""}</div>`}
 function refresh(){H=heroes();$("hl").innerHTML=[...H.values()].map(h=>`<option value="${esc(h.name)}">`).join("");renderWall();renderDetail();renderInput();renderDraft();renderIntel()}
 
 /* ---------- events ---------- */
@@ -499,7 +562,7 @@ function route(){const hs=location.hash.slice(1),hp=hs.startsWith("hero-")&&H.ha
   const ns=hp?hs.slice(5):null;if(ns!==sel){ADD.k=null;openRole=null}sel=ns;renderDetail();renderWall();
   for(const s of document.querySelectorAll(".view"))s.classList.toggle("cur",s.id==="v-"+v);
   for(const a of document.querySelectorAll("#dnav a"))a.classList.toggle("cur",a.dataset.v===v)}
-addEventListener("hashchange",route);route();
+addEventListener("hashchange",route);route();loadPro();
 /* Site header: same admin sign-in as the rest of the site (token in this browser). */
 (()=>{let t=null;try{t=localStorage.getItem("direborn.adminToken");if(t&&Number(t.split(".")[0])<Date.now()){localStorage.removeItem("direborn.adminToken");t=null}}catch(e){}
   if(t){$("shCal").hidden=false;$("shLogin").hidden=true;$("shOut").hidden=false}

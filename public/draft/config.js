@@ -3,5 +3,7 @@
    pollMs: how often (ms) the page checks for teammates' changes. */
 window.DIREBORN_CONFIG = {
   api: "/api/draft",
-  pollMs: 3000
+  pollMs: 3000,
+  // Pro data: read-only tournament stats shown in their own "Pro data" panels.
+  pro: { url: "/data/stats/dreamleague-s30.json", label: "DreamLeague Season 30" }
 };
