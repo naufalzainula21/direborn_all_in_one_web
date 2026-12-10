@@ -47,9 +47,10 @@ textarea{width:100%;min-height:76px;resize:vertical}
 .sh-ghost:hover{background:var(--shsoft);border-color:var(--shline)}
 .sh-ghost svg{width:16px;height:16px}
 .sb{position:sticky;top:var(--sh,65px);z-index:20;background:var(--hdr);border-bottom:1px solid var(--line)}
-.sb-in{max-width:1480px;margin:0 auto;padding:0 max(3vw,14px);display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;min-height:52px}
-.sb-t{font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
-#dnav{display:flex;gap:2px;align-self:stretch}
+.sb-in{padding:0 20px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 18px;min-height:52px}
+.sb-r{display:flex;align-items:center;justify-content:flex-end;gap:12px}
+.sb-t{justify-self:start;font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+#dnav{display:flex;gap:2px;align-self:stretch;justify-self:center}
 #dnav a{display:inline-flex;align-items:center;padding:0 14px;color:var(--mut);text-decoration:none;font-weight:600;font-size:14px;border-bottom:3px solid transparent;margin-bottom:-1px}
 #dnav a:hover{color:var(--ink)}
 #dnav a.cur{color:var(--ink);border-bottom-color:var(--us)}
@@ -183,7 +184,7 @@ form.add .full{grid-column:1/-1}
 @media(max-width:1000px){.dlay{grid-template-columns:minmax(0,1fr)}.picker{position:static}.pwall{max-height:none}.dlay .picker{order:-1}}
 @media(max-width:800px){.two,.intel,.teams{grid-template-columns:minmax(0,1fr)}.sticky{position:static;max-height:none}.best{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:800px){.hhead,.hcols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:720px){.sh{position:relative}.sb{top:0}.sh-in{padding:8px 16px}.sh-brand img{height:34px}.sh-brand small{display:none}.sh-act{margin-left:auto}.sh-ghost span{display:none}.sh-ghost{padding:0 12px}.sh-nav{order:3;width:100%;margin-left:0}.sh-nav a{flex:1;justify-content:center;padding:0 8px}.sb-t{display:none}#dnav{flex:1}#dnav a{flex:1;justify-content:center;padding:0 6px}}
+@media(max-width:720px){.sh{position:relative}.sb{top:0}.sh-in{padding:8px 16px}.sh-brand img{height:34px}.sh-brand small{display:none}.sh-act{margin-left:auto}.sh-ghost span{display:none}.sh-ghost{padding:0 12px}.sh-nav{order:3;width:100%;margin-left:0}.sh-nav a{flex:1;justify-content:center;padding:0 8px}.sb-in{display:flex;padding:0 14px}.sb-t{display:none}#dnav{flex:1}#dnav a{flex:1;justify-content:center;padding:0 6px}}
 @media(max-width:600px){.types{grid-template-columns:repeat(2,minmax(0,1fr))}form.add{grid-template-columns:minmax(0,1fr)}.modes{grid-template-columns:repeat(2,minmax(0,1fr))}.picks{gap:4px}.sync span{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -202,7 +203,7 @@ form.add .full{grid-column:1/-1}
   <div class="sb-in">
     <span class="sb-t">Draft Simulator</span>
     <nav id="dnav" aria-label="Draft Simulator"><a href="#heroes" data-v="heroes">Heroes</a><a href="#input" data-v="input">Input</a><a href="#draft" data-v="draft">Draft</a><a href="#intel" data-v="intel">Intel</a></nav>
-    <div class="sync" id="sync"><i></i><span>Connecting…</span></div><button class="tbtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button>
+    <div class="sb-r"><div class="sync" id="sync"><i></i><span>Connecting…</span></div><button class="tbtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button></div>
   </div>
 </div>
 <main>
