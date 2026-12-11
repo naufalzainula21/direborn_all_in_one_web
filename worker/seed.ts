@@ -194,3 +194,40 @@ export async function splitEpl21(db: D1Database, getState: (k: string) => Promis
     .bind('Playoffs after the group stage (8–15 Dec, Bo3)', 'Group stage matches are on the calendar from 8 to 15 Dec.', old?.visibility ?? 'public').run()
   await setState('epl21_playoffs_2026_12_07', '1')
 }
+
+/**
+ * EPL SEA Season 21 group stage, new schedule (sheet shared 11 Dec 2026, times
+ * in SGT; stored in WIB = SGT − 1 h). Each Direborn match is found by opponent
+ * and moved; missing ones are added back. Results from the sheet are entered
+ * where the app has none yet.
+ */
+const EPL21_NEW: { date: string; time: string; opponent: string; us?: number; them?: number }[] = [
+  { date: '2026-12-09', time: '17:00', opponent: 'Resp Gaming', us: 2, them: 0 },
+  { date: '2026-12-10', time: '14:00', opponent: 'Su4 Gaming', us: 2, them: 0 },
+  { date: '2026-12-14', time: '11:00', opponent: 'Yangon Galacticos' },
+  { date: '2026-12-15', time: '14:00', opponent: 'Ryvex Esports' },
+  { date: '2026-12-17', time: '14:00', opponent: 'Cloud Rising' },
+  { date: '2026-12-18', time: '17:00', opponent: 'Execration' },
+  { date: '2026-12-22', time: '14:00', opponent: 'Nemesis Academy' },
+]
+
+export async function rescheduleEpl21(db: D1Database, getState: (k: string) => Promise<string | null>, setState: (k: string, v: string) => Promise<void>) {
+  if (await getState('epl21_reschedule_2026_12_11')) return
+  for (const m of EPL21_NEW) {
+    const row = await db.prepare(`SELECT id FROM events WHERE type = 'tournament' AND lower(title) = 'epl sea season 21'
+      AND lower(COALESCE(opponent, '')) = lower(?) ORDER BY date LIMIT 1`).bind(m.opponent).first<{ id: string }>()
+    if (row) {
+      await db.prepare('UPDATE events SET date = ?, time = ?, sync_pending = 1 WHERE id = ?').bind(m.date, m.time, row.id).run()
+      if (m.us != null) {
+        await db.prepare(`UPDATE events SET score_us = ?, score_them = ?, status = 'played' WHERE id = ? AND score_us IS NULL`)
+          .bind(m.us, m.them, row.id).run()
+      }
+    } else {
+      await db.prepare(`INSERT OR IGNORE INTO events (id, date, time, type, title, detail, opponent, visibility, score_us, score_them, status)
+        VALUES (?, ?, ?, 'tournament', 'EPL SEA Season 21', ?, ?, 'public', ?, ?, ?)`)
+        .bind(`epl21-gs-${slug(m.opponent)}`, m.date, m.time, `Group stage vs ${m.opponent} · Bo3`, m.opponent,
+          m.us ?? null, m.them ?? null, m.us != null ? 'played' : null).run()
+    }
+  }
+  await setState('epl21_reschedule_2026_12_11', '1')
+}
