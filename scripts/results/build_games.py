@@ -111,6 +111,7 @@ for mid in sorted(ids):
     if not d or 'players' not in d: continue
     t = tournament_for(d)
     if not t: continue
+    if d['radiant_score'] + d['dire_score'] == 0: continue  # broken lobby record (no kills at all), not a real game
     rn, dn = (d.get('radiant_name') or '').lower(), (d.get('dire_name') or '').lower()
     if d.get('radiant_team_id') == TEAM or rn in NAMES: rad = True
     elif d.get('dire_team_id') == TEAM or dn in NAMES: rad = False

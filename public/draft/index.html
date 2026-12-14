@@ -234,6 +234,8 @@ form.add .full{grid-column:1/-1}
 .hord .pt{width:100%;box-shadow:0 0 0 2px var(--tc)}.hord .c.b .pt{filter:grayscale(1) brightness(.75)}
 .hord .c span{display:block;font-size:11px;color:var(--mut);margin-top:3px;white-space:nowrap}
 .hmeta a.chip{display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--p1)}
+.hrl{align-self:center;min-width:86px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.hsc.n,.hres.n{color:var(--mut);background:var(--p3)}
 .hnone{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:8px;background:var(--p3);font-size:10px;color:var(--mut);text-align:center;padding:2px}
 @media (max-width:900px){.hlay{grid-template-columns:1fr}.hside{position:static}.hlist{max-height:300px}.hteams{grid-template-columns:1fr}.hord{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>
@@ -318,7 +320,8 @@ form.add .full{grid-column:1/-1}
   </section>
   <section class="view" id="v-history">
     <h1>Draft <em>history</em></h1>
-    <p class="sub">Every official Direborn game with its full draft, from OpenDota. Pick a tournament, then a match.</p>
+    <p class="sub">Official drafts from OpenDota: every Direborn game, plus every team in EPL S21. Pick a team, a tournament, then a match.</p>
+    <div class="tabs" id="hTeams" role="group" aria-label="Team"></div>
     <div class="tabs" id="hTours" role="group" aria-label="Tournament"></div>
     <div class="hlay">
       <div class="hside">
@@ -614,48 +617,64 @@ function setMode(m,save){document.documentElement.dataset.mode=m;$("themeBtn").i
 $("iq2").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=e.target.value.trim().toLowerCase();if(!q)return;
   const m=[...H.values()].filter(h=>h.name.toLowerCase().includes(q)).sort((a,b)=>b.name.toLowerCase().startsWith(q)-a.name.toLowerCase().startsWith(q))[0];
   if(m){e.target.value="";choose(m.id)}});
-/* ---- Draft history: every official game from /data/direborn-games.json ---- */
+/* ---- Draft history: Direborn's official games (/data/direborn-games.json) plus whole leagues
+   (config "leagues", e.g. every EPL S21 game) so any team's drafts can be viewed. ---- */
 const HT={"EPL S21":"EPL S21","EPL S20":"EPL S20","EPL S19":"EPL S19","DreamLeague Season 30 Qualifiers":"DreamLeague S30 qualifier","RES Unchained - A Blast Dota Slam IX Qualifier SEA":"BLAST Slam IX qualifier","RES Unchained - A Blast Dota Slam VIII Qualifier SEA":"BLAST Slam VIII qualifier","EPL World Series: Southeast Asia 2025-2026 Season":"EPL S16","The International 2026 - Regional Qualifier Southeast Asia":"TI 2026 qualifier","Road To EWC 2026 Regional Qualifiers":"EWC 2026 qualifier"};
-let HIST=null;const HSEL={t:"all",s:null,g:null};
+const US="Direborn";
+let HIST=null;const HSEL={team:US,t:"all",s:null,g:null};
 const hid=n=>{const a=PRO_ALIAS[n]||n,id=KEEP[a]||slug(a);return H.has(id)?id:null};
 const hpt=n=>{const id=hid(n);return id?pt(H.get(id)):`<span class="hnone">${esc(n)}</span>`};
 const hday=t=>new Date((t+7*3600)*1000).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
 const hdur=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
-async function loadHist(){try{const r=await fetch("/data/direborn-games.json");if(!r.ok)throw 0;const G=(await r.json()).sort((a,b)=>a.t-b.t),S=[];
-  for(const g of G){const l=S[S.length-1];if(l&&l.lg===g.lg&&l.opp===g.opp&&g.t-l.games[l.games.length-1].t<4*3600)l.games.push(g);else S.push({lg:g.lg,opp:g.opp,games:[g]})}
-  for(const s of S){s.w=s.games.filter(g=>g.w).length;s.l=s.games.length-s.w;s.t=s.games[0].t;s.id=s.games[0].id}
-  S.reverse();const T=[];for(const s of S)if(!T.includes(s.lg))T.push(s.lg);HIST={S,T,G};
-  if(!HSEL.s&&S.length)HSEL.s=S[0].id;renderHist()}catch(e){$("hList").innerHTML='<span class="mut">Couldn\'t load the game history. Try again later.</span>'}}
-function hSeries(){return HIST.S.filter(s=>HSEL.t==="all"||s.lg===HSEL.t)}
-function renderHist(){if(!HIST)return;const list=hSeries();
-  if(HSEL.g){const s=HIST.S.find(x=>x.games.some(g=>g.id===HSEL.g));if(s){HSEL.s=s.id;if(HSEL.t!=="all"&&HSEL.t!==s.lg)HSEL.t=s.lg}}
+/** A league game seen from one team's side, in the same shape as Direborn's own games. */
+const pov=(g,key,T)=>{const r=g.rad===T;return{id:g.id,t:g.t,dur:g.dur,lg:key,opp:r?g.dire:g.rad,w:g.rw===r,side:r?"Radiant":"Dire",
+  ks:r?g.ks:[g.ks[1],g.ks[0]],us:r?g.rp:g.dp,them:r?g.dp:g.rp,pb:g.pb.map(x=>({...x,us:x.r===r})),bo:g.bo}};
+function seriesOf(G){const S=[];for(const g of [...G].sort((a,b)=>a.t-b.t)){const l=S[S.length-1];
+    if(l&&l.lg===g.lg&&l.opp===g.opp&&g.t-l.games[l.games.length-1].t<4*3600)l.games.push(g);else S.push({lg:g.lg,opp:g.opp,games:[g]})}
+  for(const s of S){s.w=s.games.filter(g=>g.w).length;s.l=s.games.length-s.w;s.t=s.games[0].t;s.id=s.games[0].id;
+    const need=Math.floor((s.games[0].bo||3)/2)+1;s.live=s.w<need&&s.l<need&&Date.now()/1000-s.games[s.games.length-1].t<12*3600}
+  return S.reverse()}
+async function loadHist(){try{const cfg=(window.DIREBORN_CONFIG||{}).leagues||[];
+  const [own,...lgs]=await Promise.all([fetch("/data/direborn-games.json").then(r=>r.ok?r.json():[]),...cfg.map(c=>fetch(c.url).then(r=>r.ok?r.json():null).catch(()=>null))]);
+  const L=lgs.filter(Boolean),teams=new Set();for(const l of L)for(const g of l.games){teams.add(g.rad);teams.add(g.dire)}teams.delete(US);
+  HIST={own,L,teams:[US,...[...teams].sort()],cache:new Map()};renderHist()}catch(e){$("hList").innerHTML='<span class="mut">Couldn\'t load the game history. Try again later.</span>'}}
+/** Series for the chosen team: Direborn = own games (all tournaments) plus league games not in them; others = league games. */
+function teamData(T){if(HIST.cache.has(T))return HIST.cache.get(T);
+  const G=T===US?[...HIST.own]:[],have=new Set(G.map(g=>g.id));
+  for(const l of HIST.L)for(const g of l.games)if((g.rad===T||g.dire===T)&&!have.has(g.id))G.push(pov(g,l.key,T));
+  const S=seriesOf(G),Tl=[];for(const s of S)if(!Tl.includes(s.lg))Tl.push(s.lg);const d={S,T:Tl};HIST.cache.set(T,d);return d}
+function renderHist(){if(!HIST)return;const tn=HSEL.team,D=teamData(tn);
+  if(HSEL.t!=="all"&&!D.T.includes(HSEL.t))HSEL.t="all";
+  if(HSEL.g){const s=D.S.find(x=>x.games.some(g=>g.id===HSEL.g));if(s){HSEL.s=s.id;if(HSEL.t!=="all"&&HSEL.t!==s.lg)HSEL.t=s.lg}}
+  const list=D.S.filter(s=>HSEL.t==="all"||s.lg===HSEL.t);
   if(!list.some(s=>s.id===HSEL.s)&&list.length){HSEL.s=list[0].id;HSEL.g=null}
-  const cnt=k=>HIST.S.filter(s=>k==="all"||s.lg===k).length;
-  $("hTours").innerHTML=["all",...HIST.T].map(k=>`<button class="chip${HSEL.t===k?" on":""}" data-ht="${esc(k)}" aria-pressed="${HSEL.t===k}">${esc(k==="all"?"All tournaments":HT[k]||k)} <span class="mut">${cnt(k)}</span></button>`).join("");
+  $("hTeams").innerHTML=`<span class="hrl">Team</span>`+HIST.teams.map(t=>`<button class="chip${tn===t?" on":""}" data-hteam="${esc(t)}" aria-pressed="${tn===t}">${esc(t)}</button>`).join("");
+  const cnt=k=>D.S.filter(s=>k==="all"||s.lg===k).length;
+  $("hTours").innerHTML=`<span class="hrl">Tournament</span>`+["all",...D.T].map(k=>`<button class="chip${HSEL.t===k?" on":""}" data-ht="${esc(k)}" aria-pressed="${HSEL.t===k}">${esc(k==="all"?"All":HT[k]||k)} <span class="mut">${cnt(k)}</span></button>`).join("");
   let html="",last=null;for(const s of list){if(HSEL.t==="all"&&s.lg!==last){html+=`<div class="hgrp">${esc(HT[s.lg]||s.lg)}</div>`;last=s.lg}
-    html+=`<button class="hser${s.id===HSEL.s?" on":""}" data-hs="${s.id}"><span class="d">${hday(s.t)}</span><span class="o">vs ${esc(s.opp)}${s.games[0].st?`<span class="st">${esc(s.games[0].st)}</span>`:""}</span><span class="hsc ${s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></button>`}
+    html+=`<button class="hser${s.id===HSEL.s?" on":""}" data-hs="${s.id}"><span class="d">${hday(s.t)}</span><span class="o">vs ${esc(s.opp)}${s.live?'<span class="st">In progress</span>':s.games[0].st?`<span class="st">${esc(s.games[0].st)}</span>`:""}</span><span class="hsc ${s.live?"n":s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></button>`}
   $("hList").innerHTML=html||'<span class="mut">No games.</span>';
-  // most picked / banned in this selection
   const pick=new Map(),ban=new Map();for(const s of list)for(const g of s.games)for(const x of g.pb){const m=x.p&&x.us?pick:!x.p&&!x.us?ban:null;if(m)m.set(x.h,(m.get(x.h)||0)+1)}
   const top=m=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,c])=>{const id=hid(n);return`<button class="it"${id?` data-gohero="${id}"`:""} title="${esc(n)}">${hpt(n)}<span>${c}×</span></button>`}).join("");
   const games=list.reduce((a,s)=>a+s.games.length,0);
-  $("hTop").innerHTML=`<div class="htop"><b>Most picked by Direborn</b><div class="row">${top(pick)}</div><b>Most banned against Direborn</b><div class="row">${top(ban)}</div><span class="mut">${games} games in this selection.</span></div>`;
-  const s=HIST.S.find(x=>x.id===HSEL.s);if(!s){$("hView").innerHTML="";return}
+  $("hTop").innerHTML=`<div class="htop"><b>Most picked by ${esc(tn)}</b><div class="row">${top(pick)}</div><b>Most banned against ${esc(tn)}</b><div class="row">${top(ban)}</div><span class="mut">${games} games in this selection.</span></div>`;
+  const s=D.S.find(x=>x.id===HSEL.s);if(!s){$("hView").innerHTML="";return}
   const g=s.games.find(x=>x.id===HSEL.g)||s.games[0];HSEL.g=g.id;
-  const opp=esc(s.opp),fp=g.pb.find(x=>x.p),player=n=>{const p=g.us.find(x=>x.h===n)||g.them.find(x=>x.h===n);return p?`<span class="s">${esc(p.n)} · ${p.k}/${p.d}/${p.a}</span>`:""};
+  const me=esc(tn),opp=esc(s.opp),fp=g.pb.find(x=>x.p),player=n=>{const p=g.us.find(x=>x.h===n)||g.them.find(x=>x.h===n);return p?`<span class="s">${esc(p.n)} · ${p.k}/${p.d}/${p.a}</span>`:""};
   const fpUs=fp?fp.us:null,pickTag=us=>fpUs===null?"":`<span class="hfp ${fpUs===us?"one":"two"}">${fpUs===us?"First pick":"Second pick"}</span>`;
   const team=(us)=>{const P=g.pb.filter(x=>x.us===us&&x.p),B=g.pb.filter(x=>x.us===us&&!x.p);const go=n=>{const id=hid(n);return id?` data-gohero="${id}"`:""};
-    return`<div class="panel hteam" style="--tc:var(--${us?"us":"them"})"><h3>${us?"Direborn":opp}${(g.side==="Radiant")===us?" · Radiant":" · Dire"} ${pickTag(us)}</h3>
+    return`<div class="panel hteam" style="--tc:var(--${us?"us":"them"})"><h3>${us?me:opp}${(g.side==="Radiant")===us?" · Radiant":" · Dire"} ${pickTag(us)}</h3>
       <div class="hlbl">Picks</div><div class="hpk">${P.map(x=>`<button class="c"${go(x.h)} title="${x.o+1}. ${esc(x.h)}">${hpt(x.h)}<span class="n">${x.o+1}. ${esc(x.h)}</span>${player(x.h)}</button>`).join("")}</div>
       <div class="hlbl">Bans</div><div class="hbn">${B.map(x=>`<button class="c"${go(x.h)} title="${x.o+1}. ban ${esc(x.h)}">${hpt(x.h)}<span class="bn"><b>${x.o+1}</b> ${esc(x.h)}</span></button>`).join("")}</div></div>`};
-  const ord=g.pb.map(x=>{const id=hid(x.h);return`<button class="c${x.p?"":" b"}" style="--tc:var(--${x.us?"us":"them"})"${id?` data-gohero="${id}"`:""} title="${x.o+1}. ${x.us?"Direborn":opp} ${x.p?"pick":"ban"}: ${esc(x.h)}">${hpt(x.h)}<span>${x.o+1} · ${x.p?"Pick":"Ban"}</span></button>`}).join("");
-  $("hView").innerHTML=`<div class="panel"><div class="hhd"><div><div class="mut">${esc(HT[s.lg]||s.lg)}${g.st?" · "+esc(g.st):""} · ${hday(s.t)}</div><h2>Direborn vs ${opp}</h2></div><span class="hres ${s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></div>
+  const ord=g.pb.map(x=>{const id=hid(x.h);return`<button class="c${x.p?"":" b"}" style="--tc:var(--${x.us?"us":"them"})"${id?` data-gohero="${id}"`:""} title="${x.o+1}. ${x.us?me:opp} ${x.p?"pick":"ban"}: ${esc(x.h)}">${hpt(x.h)}<span>${x.o+1} · ${x.p?"Pick":"Ban"}</span></button>`}).join("");
+  $("hView").innerHTML=`<div class="panel"><div class="hhd"><div><div class="mut">${esc(HT[s.lg]||s.lg)}${g.st?" · "+esc(g.st):""} · ${hday(s.t)}${s.live?" · in progress":""}</div><h2>${me} vs ${opp}</h2></div><span class="hres ${s.live?"n":s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></div>
     <div class="hgames" role="group" aria-label="Game">${s.games.map((x,i)=>`<button class="chip ${x.w?"w":"l"}${x.id===g.id?" on":""}" data-hg="${x.id}" aria-pressed="${x.id===g.id}">Game ${i+1} · ${x.w?"Win":"Loss"} · ${hdur(x.dur)}</button>`).join("")}</div>
-    <div class="hmeta"><span><b>${g.w?"Direborn won":esc(s.opp)+" won"}</b> ${g.ks[0]}–${g.ks[1]} kills</span><span>Direborn on ${g.side}</span><span>First pick: <b>${fp?(fp.us?"Direborn":opp):"–"}</b> · Second pick: <b>${fp?(fp.us?opp:"Direborn"):"–"}</b></span><span>First ban: ${g.pb[0]?(g.pb[0].us?"Direborn":opp):"–"}</span><a class="chip" href="https://www.opendota.com/matches/${g.id}" target="_blank" rel="noreferrer">OpenDota ↗</a></div>
+    <div class="hmeta"><span><b>${g.w?me:opp} won</b> ${g.ks[0]}–${g.ks[1]} kills</span><span>${me} on ${g.side}</span><span>First pick: <b>${fp?(fp.us?me:opp):"–"}</b> · Second pick: <b>${fp?(fp.us?opp:me):"–"}</b></span><span>First ban: ${g.pb[0]?(g.pb[0].us?me:opp):"–"}</span><a class="chip" href="https://www.opendota.com/matches/${g.id}" target="_blank" rel="noreferrer">OpenDota ↗</a></div>
     <div class="hteams">${team(true)}${team(false)}</div>
     <div class="hlbl" style="margin-top:16px">Draft order</div><div class="hord">${ord}</div>
-    <p class="mut" style="margin:10px 0 0">Red = Direborn, blue = ${opp}. Grey = ban. Tap a hero to open its page.</p></div>`}
+    <p class="mut" style="margin:10px 0 0">Red = ${me}, blue = ${opp}. Grey = ban. Tap a hero to open its page.</p></div>`}
 $("v-history").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.hteam){HSEL.team=t.dataset.hteam;HSEL.t="all";HSEL.s=null;HSEL.g=null;history.replaceState(null,"","#history");renderHist();return}
   if(t.dataset.ht){HSEL.t=t.dataset.ht;HSEL.s=null;HSEL.g=null;renderHist();return}
   if(t.dataset.hs){HSEL.s=+t.dataset.hs;HSEL.g=null;history.replaceState(null,"","#history-"+t.dataset.hs);renderHist();if(innerWidth<900)$("hView").scrollIntoView({behavior:"smooth"});return}
   if(t.dataset.hg){HSEL.g=+t.dataset.hg;history.replaceState(null,"","#history-"+t.dataset.hg);renderHist();return}});
