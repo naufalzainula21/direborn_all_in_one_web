@@ -351,7 +351,7 @@ body:has(#v-draft.cur) main{max-width:1840px}
     </div>
     <div class="cmlay">
       <div class="cmleft">
-        <div class="bar"><input type="search" id="dq" placeholder="Search heroes (Enter places the first match)" aria-label="Search heroes in draft">
+        <div class="bar"><input type="search" id="dq" placeholder="Just start typing a hero name · Enter places the first match" aria-label="Search heroes in draft">
           <button id="undo" class="chip">Undo</button><button id="reset" class="chip">Reset</button></div>
         <div class="nonames" id="dwall"></div>
       </div>
@@ -743,7 +743,13 @@ function renderHist(){if(!HIST)return;const tn=HSEL.team,D=teamData(tn);
 const hPop=(which)=>{for(const [b,p] of [["hTeamBtn","hTeamPop"],["hTourBtn","hTourPop"]]){const open=b===which&&$(p).hidden;$(p).hidden=!open;$(b).setAttribute("aria-expanded",open)}};
 $("hTeamBtn").addEventListener("click",()=>hPop("hTeamBtn"));$("hTourBtn").addEventListener("click",()=>hPop("hTourBtn"));
 document.addEventListener("click",e=>{if(!e.target.closest(".hdd"))hPop(null)});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&REP){REP=null;renderDraft();return}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&REP){REP=null;renderDraft();return}
+  /* Like the Dota client: on the Draft tab, typing anywhere goes into the hero search. */
+  if(!$("v-draft").classList.contains("cur")||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  const tg=e.target,dq=$("dq");if(tg===dq){if(e.key==="Escape"&&dq.value){dq.value="";renderDraft()}return}
+  if(tg&&(/INPUT|TEXTAREA|SELECT/.test(tg.tagName)||tg.isContentEditable))return;
+  if(e.key.length===1&&e.key!==" "){e.preventDefault();dq.focus();dq.value+=e.key;renderDraft()}
+  else if(e.key==="Backspace"&&dq.value){e.preventDefault();dq.focus();dq.value=dq.value.slice(0,-1);renderDraft()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(!$("hTeamPop").hidden||!$("hTourPop").hidden)){const b=!$("hTeamPop").hidden?"hTeamBtn":"hTourBtn";hPop(null);$(b).focus()}});
 $("v-history").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
   if(t.dataset.hteam||t.dataset.ht)setTimeout(()=>hPop(null));
