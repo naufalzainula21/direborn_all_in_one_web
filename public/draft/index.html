@@ -76,6 +76,7 @@ h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:6px 0 4px;letter-spa
 .srcsw{display:flex;gap:3px;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:3px}
 .srcsw button{min-height:30px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--mut);font-size:13px;font-weight:700;white-space:nowrap}
 .srcsw button.on{background:var(--p1);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.prosel{min-height:36px;padding:4px 10px;font-size:13px;font-weight:700;border-radius:10px;max-width:240px}
 .srcsw button[data-src=our].on{color:var(--us)}.srcsw button[data-src=pro].on{color:var(--gold)}
 .pline{font-size:13px;color:var(--mut);margin-top:8px}
 /* portraits */
@@ -305,7 +306,7 @@ body:has(#v-draft.cur) main{max-width:1840px}
   <div class="sb-in">
     <span class="sb-t">Draft Simulator</span>
     <nav id="dnav" aria-label="Draft Simulator"><a href="#heroes" data-v="heroes">Heroes</a><a href="#input" data-v="input">Input</a><a href="#draft" data-v="draft">Draft</a><a href="#history" data-v="history">History</a></nav>
-    <div class="sb-r"><div class="srcsw" id="srcsw" role="group" aria-label="Data source"><button type="button" data-src="our">Our data</button><button type="button" data-src="pro" id="srcPro">Pro data</button></div><div class="sync" id="sync"><i></i><span>Connecting…</span></div><button class="tbtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button></div>
+    <div class="sb-r"><div class="srcsw" id="srcsw" role="group" aria-label="Data source"><button type="button" data-src="our">Our data</button><button type="button" data-src="pro" id="srcPro">Pro data</button></div><select id="proSel" class="prosel" aria-label="Pro data tournament" hidden></select><div class="sync" id="sync"><i></i><span>Connecting…</span></div><button class="tbtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button></div>
   </div>
 </div>
 <main>
@@ -554,7 +555,7 @@ function renderDraft(){const d=S.draft;if(document.activeElement!==$("enemy"))$(
   $("cmFirst").innerHTML=[["us","Direborn"],["them",d.enemy||"Enemy"]].map(([v,t])=>`<button class="${d.first===v?"on":""}" data-cmfirst="${v}" aria-pressed="${d.first===v}">${esc(t)}</button>`).join("");
   $("cmCols").innerHTML=cmColHTML("radiant")+cmColHTML("dire");
   $("cmSide").closest(".cmg").classList.toggle("need",!d.side);$("cmFirst").closest(".cmg").classList.toggle("need",!d.first);
-  const q=$("dq").value.trim().toLowerCase();$("dwall").innerHTML=wallHTML([...H.values()],{draft:true,used:used(),q})}
+  const q=$("dq").value.trim().toLowerCase();$("dwall").innerHTML=wallHTML([...H.values()],{draft:true,used:used(),q});srcLabels()}
 
 
 
@@ -564,13 +565,16 @@ let PRO=null;
 const PRO_ALIAS={"Outworld Destroyer":"Outworld Devourer","Ringmaster":"Ring Master"};
 const proPct=(w,g)=>g?Math.round(100*w/g):0;
 const proWR=(w,g,min=5)=>{const v=proPct(w,g);return `<span class="wrp ${g<min?"lo":v>=55?"up":v<=45?"dn":""}" title="${w} wins in ${g} games">${v}%</span>`};
-async function loadPro(){const c=(window.DIREBORN_CONFIG||{}).pro;if(!c||!c.url)return;
+const PROS=(()=>{const c=(window.DIREBORN_CONFIG||{}).pro;return(Array.isArray(c)?c:c?[c]:[]).filter(x=>x&&x.url)})();
+let PROI=0;try{const v=+localStorage.getItem("direborn-pro");if(v>=0&&v<PROS.length)PROI=v}catch(e){}
+const PROC={};
+async function loadPro(){const i=PROI,c=PROS[i];if(!c)return;if(PROC[i]){PRO=PROC[i];refresh();return}
   try{const r=await fetch(c.url);if(!r.ok)return;const D=await r.json(),idOf=new Map(),byDid=new Map();
     for(const h of D.heroes){const n=PRO_ALIAS[h.name]||h.name,did=KEEP[n]||slug(n);idOf.set(h.id,did);byDid.set(did,h)}
     const vs=new Map(),pair=new Map();
     for(const m of D.matchups){const a=idOf.get(m.a),b=idOf.get(m.b);if(a&&b)vs.set(a+"|"+b,m)}
     for(const m of D.pairs){const a=idOf.get(m.a),b=idOf.get(m.b);if(a&&b){pair.set(a+"|"+b,m);pair.set(b+"|"+a,m)}}
-    PRO={label:c.label||D.league.name,short:c.short||"",games:D.games,byDid,vs,pair,all:D};refresh()}catch(e){}}
+    const P={label:c.label||D.league.name,short:c.short||"",games:D.games,byDid,vs,pair,all:D};PROC[i]=P;if(PROI===i){PRO=P;refresh()}}catch(e){}}
 function proRows(id,list){return list.map(([o,m])=>`<div class="prow">${pt(H.get(o))}<span>${esc(nm(o))}</span><span>${proWR(m.wins,m.games,3)} <span class="mut">${m.games}g</span></span></div>`).join("")}
 function proHeroHTML(id){if(!PRO)return"";const p=PRO.byDid.get(id),head=`<div class="panel pro" style="margin-top:14px"><b>${esc(PRO.label)}</b> <span class="ptag">Pro data</span><div class="mut">${PRO.games} pro games. Switch to Our data for the team's own entries.</div>`;
   if(!p||!(p.picks+p.bans))return head+`<p class="empty">Not picked or banned in this tournament.</p></div>`;
@@ -608,7 +612,8 @@ function srcLabels(){for(const e of document.querySelectorAll(".srcl"))e.outerHT
   if($("banSub"))$("banSub").textContent=SRC==="pro"&&PRO?(S.draft.us.picks.length+S.draft.them.picks.length?"Heroes with strong pro results against our picks or alongside theirs.":"Most contested heroes still open."):"Heroes that counter our picks or pair with theirs.";
   if(PRO)$("srcPro").textContent=PRO.short||PRO.label;
   for(const x of document.querySelectorAll("#srcsw button")){const on=x.dataset.src===SRC;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)}
-  $("srcPro").disabled=!PRO}
+  $("srcPro").disabled=!PRO;
+  const ps=$("proSel");if(ps){ps.hidden=!(SRC==="pro"&&PROS.length>1);if(!ps.options.length)ps.innerHTML=PROS.map((c,i)=>`<option value="${i}">${esc(c.label)}</option>`).join("");ps.value=String(PROI)}}
 function setSrc(v){SRC=v==="pro"?"pro":"our";try{localStorage.setItem("direborn-src",SRC)}catch(e){}refresh()}
 function proIntelHTML(id,hot){if(!PRO)return"";const p=PRO.byDid.get(id);if(!p)return"";
   const side=x=>S.draft.us.picks.includes(x)?"us":S.draft.them.picks.includes(x)?"them":"",me=side(id),rows=[];
@@ -654,6 +659,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.id==="addHero"){const n=($("iq2").value||"").trim();if(!n)return toast("Type the new hero's name in the search box first");
     const id=slug(n);if(!id)return;if(H.has(id))return toast(n+" already exists");putMeta(id,{custom:true,name:n.slice(0,40),attr:"uni",hidden:false});$("iq2").value="";choose(id);return}
 });
+document.addEventListener("change",e=>{if(e.target.id==="proSel"){PROI=+e.target.value;try{localStorage.setItem("direborn-pro",PROI)}catch(x){}PRO=PROC[PROI]||null;refresh();loadPro();return}});
 document.addEventListener("change",e=>{if(e.target.id==="hnote"&&IN.a)putMeta(IN.a,{note:e.target.value.slice(0,2000)});if(e.target.id==="hattr"&&IN.a)putMeta(IN.a,{attr:e.target.value})});
 for(const id of["q","fa","fr"])$(id).addEventListener("input",renderWall);
 $("dq").addEventListener("input",renderDraft);
