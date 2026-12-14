@@ -202,6 +202,37 @@ form.add .full{grid-column:1/-1}
 @media(max-width:720px){.sh{position:relative}.sb{top:0}.sh-in{padding:8px 16px}.sh-brand img{height:34px}.sh-brand small{display:none}.sh-act{margin-left:auto}.sh-ghost span{display:none}.sh-ghost{padding:0 12px}.sh-nav{order:3;width:100%;margin-left:0}.sh-nav a{flex:1;justify-content:center;padding:0 8px}.sb-in{display:flex;flex-wrap:wrap;padding:0 14px;gap:0}.sb-t{display:none}#dnav{flex:1 1 100%;order:2}#dnav a{flex:1;justify-content:center;padding:10px 6px}.sb-r{flex:1 1 100%;order:1;justify-content:space-between;padding-top:6px}}
 @media(max-width:600px){.types{grid-template-columns:repeat(2,minmax(0,1fr))}form.add{grid-template-columns:minmax(0,1fr)}.modes{grid-template-columns:repeat(2,minmax(0,1fr))}.picks{gap:4px}.sync span{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* draft: Captains Mode board (hero wall by attribute, order column per side) */
+body:has(#v-draft.cur) main{max-width:1840px}
+.cmhead{text-align:center;margin:0 0 14px}
+.cmtitle{font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;font-size:clamp(18px,1.7vw,24px);letter-spacing:.02em}
+.cmtitle .u{color:var(--us)}.cmtitle .t{color:var(--them)}.cmtitle .g{color:var(--gold)}
+.cmset{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;align-items:center;margin-top:10px}
+.cmg{display:flex;align-items:center;gap:8px}.cmg>span{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.cmg input{min-height:34px;padding:4px 10px;width:170px;font-size:14px}
+.cmlay{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
+#dwall{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 30px;--tw:58px}
+#dwall .grp h3{font-family:"Chakra Petch",system-ui,sans-serif;font-size:16px;color:var(--ink);margin:6px 0 8px}#dwall .grp h3 span{display:none}
+#dwall .grid{gap:5px}
+.cmord{position:sticky;top:calc(var(--toph,118px) + 12px);background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:12px 12px 14px}
+.cmcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.cmcol{display:flex;flex-direction:column;align-items:center;gap:6px}.cmcol.us{--tc:var(--us)}.cmcol.them{--tc:var(--them)}.cmcol.nil{--tc:var(--dash)}
+.cmcol h3{margin:0 0 4px;font-family:"Chakra Petch",system-ui,sans-serif;font-size:15px;text-align:center;line-height:1.15;width:100%}
+.cmcol h3 small{display:block;font-family:Inter,system-ui,sans-serif;font-size:11px;font-weight:700;color:var(--tc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cms{position:relative;display:block;padding:0;min-height:0;width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:6px;background:var(--well);cursor:default}
+.cms.b{width:74%}
+.cms.f{cursor:pointer;border-color:transparent}
+.cms .pt{width:100%;height:100%;border-radius:5px}
+.cms .num{position:absolute;left:5px;bottom:2px;z-index:1;font-size:11px;font-weight:800;color:var(--ink);line-height:1.3}
+.cms.f .num{color:#fff;text-shadow:0 1px 2px #000}
+.cms.b.f .pt{filter:grayscale(1) brightness(.6)}.cms.b.f::after{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ff5a3ccc;transform:rotate(-20deg)}
+.cms.nx{border-color:var(--tc);box-shadow:0 0 0 1px var(--tc),0 0 16px -2px var(--tc);animation:cmnx 1.4s ease-in-out infinite}
+@keyframes cmnx{50%{box-shadow:0 0 0 1px var(--tc),0 0 4px -2px var(--tc)}}
+.cms.rep{box-shadow:0 0 0 2px var(--gold)}
+.cmleft.wait #dwall{opacity:.55}
+@media (prefers-reduced-motion:reduce){.cms.nx{animation:none}}
+@media(max-width:1000px){.cmlay{grid-template-columns:minmax(0,1fr)}.cmord{position:static;order:-1}.cmcols{max-width:420px;margin:auto}}
+@media(max-width:700px){#dwall{grid-template-columns:minmax(0,1fr)}.cmcols{max-width:250px}}
 /* draft history */
 .hlay{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start;margin-top:10px}
 .hside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--toph,118px) + 12px)}
@@ -309,23 +340,22 @@ form.add .full{grid-column:1/-1}
   </section>
 
   <section class="view" id="v-draft">
-    <div class="teams">
-      <div class="team us"><div class="th">Direborn<span class="mut" id="usCount"></span></div><div class="picks" id="usPicks"></div><div class="bans" id="usBans"></div></div>
-      <div class="team them"><div class="th"><input id="enemy" placeholder="Enemy team" aria-label="Enemy team name"><span class="mut" id="thCount"></span></div><div class="picks" id="thPicks"></div><div class="bans" id="thBans"></div></div>
+    <div class="cmhead">
+      <div class="cmtitle" id="cmTitle" aria-live="polite"></div>
+      <div class="cmset">
+        <div class="cmg"><span>Direborn side</span><div class="seg" id="cmSide"></div></div>
+        <div class="cmg"><span>First pick</span><div class="seg" id="cmFirst"></div></div>
+        <div class="cmg"><span>Enemy</span><input id="enemy" placeholder="Enemy team" aria-label="Enemy team name"></div>
+      </div>
     </div>
-    <div class="dlay">
-      <div>
-        <div class="panel" id="bestCard"></div>
-        <div class="panel" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>More picks</b> <span class="srcl"></span><div class="tabs" id="needRole"></div></div><div class="list" id="sugPick"></div></div>
-        <div class="panel" style="margin-top:14px"><b>Ban suggestions</b> <span class="srcl"></span><div class="mut" id="banSub">Heroes that counter our picks or pair with theirs.</div><div class="list" id="sugBan"></div></div>
-      </div>
-      <div class="panel picker">
-        <div class="modes" id="modes"></div>
-        <div class="bar" style="margin-bottom:6px"><input type="search" id="dq" placeholder="Search heroes" aria-label="Search heroes in draft">
+    <div class="cmlay">
+      <div class="cmleft">
+        <div class="bar"><input type="search" id="dq" placeholder="Search heroes (Enter places the first match)" aria-label="Search heroes in draft">
           <button id="undo" class="chip">Undo</button><button id="reset" class="chip">Reset</button></div>
-        <div class="kbd" style="margin-bottom:6px"><b>Enter</b> places first match · click a filled slot to remove it</div>
-        <div class="pwall nonames" id="dwall"></div>
+        <div class="nonames" id="dwall"></div>
       </div>
+      <aside class="cmord" aria-label="Draft order"><div class="cmcols" id="cmCols"></div>
+        <p class="kbd" style="margin:10px 0 0;text-align:center">Click a filled slot to swap that hero</p></aside>
     </div>
   </section>
 
@@ -359,9 +389,9 @@ const slug=s=>s.toLowerCase().replace(/'/g,"").replace(/[^a-z0-9]+/g,"-").replac
 const BASE=HERO_DATA.map(([n,a],i)=>({id:KEEP[n]||slug(n),name:n,attr:a,sp:i}));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
-const emptyDraft=()=>({us:{picks:[],bans:[]},them:{picks:[],bans:[]},enemy:"",log:[]});
+const emptyDraft=()=>({us:{picks:[],bans:[]},them:{picks:[],bans:[]},enemy:"",log:[],side:"",first:""});
 const arr=(x,n)=>Array.isArray(x)?x.filter(v=>typeof v==="string").slice(0,n):[];
-const normDraft=d=>d&&d.us&&d.them?{us:{picks:arr(d.us.picks,5),bans:arr(d.us.bans,7)},them:{picks:arr(d.them.picks,5),bans:arr(d.them.bans,7)},enemy:typeof d.enemy==="string"?d.enemy:"",log:arr(d.log,30)}:emptyDraft();
+const normDraft=d=>d&&d.us&&d.them?{us:{picks:arr(d.us.picks,5),bans:arr(d.us.bans,7)},them:{picks:arr(d.them.picks,5),bans:arr(d.them.bans,7)},enemy:typeof d.enemy==="string"?d.enemy:"",log:arr(d.log,30),side:d.side==="radiant"||d.side==="dire"?d.side:"",first:d.first==="us"||d.first==="them"?d.first:""}:emptyDraft();
 let S={meta:{},links:{},draft:emptyDraft()},db=null,local=false,sel=null,mode="us-picks",need=0,sheetOk=false;
 document.documentElement.style.setProperty("--sheet",`url(${SHEET.url})`);
 {const im=new Image();im.onload=()=>{sheetOk=true;refresh()};im.src=SHEET.url}
@@ -475,16 +505,35 @@ function saveEntry(){const{a,b,k,r}=IN;if(!a||!b)return;const n=(IN.note||"").tr
   IN.edit=null;IN.b=null;IN.note="";IN.box="b";putLink(lid,{...d,rating:r,note:n,at:Date.now()});toast(was?"Updated":"Saved")}
 
 /* ---------- draft ---------- */
-const MODES=[["us-picks","Our pick"],["them-picks","Their pick"],["us-bans","Our ban"],["them-bans","Their ban"]];
+/* Captains Mode order, same in every official game: F = the team with first pick, S = the other team. */
+const CM_ORDER="FbFbSbSbFbSbSbFpSpFbFbSbSpFpFpSpSpFpFbSbFbSbFpSp";
 const CAP={picks:5,bans:7};
+const other=t=>t==="us"?"them":"us";
 const used=()=>new Set([...S.draft.us.picks,...S.draft.us.bans,...S.draft.them.picks,...S.draft.them.bans]);
-function place(id){if(!H.has(id))return;if(used().has(id))return toast(nm(id)+" is already in the draft");
-  const[side,kind]=mode.split("-"),a=S.draft[side][kind];if(a.length>=CAP[kind])return toast("That row is full");
-  a.push(id);S.draft.log=[...(S.draft.log||[]),mode].slice(-30);putDraft()}
-function slotHTML(side,kind){const a=S.draft[side][kind],n=CAP[kind],nx=mode===side+"-"+kind;
-  return Array.from({length:n},(_,i)=>{const id=a[i];
-    return id?`<button class="slot f" data-rm="${side}-${kind}-${i}" title="Remove ${esc(nm(id))}" aria-label="Remove ${esc(nm(id))}">${pt(H.get(id))}<span class="x">✕</span></button>`
-      :`<button class="slot${nx&&i===a.length?" nx":""}" data-mode="${side}-${kind}" aria-label="${kind==="picks"?"Pick slot":"Ban slot"}"><span class="sn">${kind==="picks"?i+1:""}</span></button>`}).join("")}
+/* The 24 steps: n (1–24), who ("F"/"S"), team ("us"/"them", once first pick is set), kind, idx within that team's row. */
+function cmSteps(){const f=S.draft.first,c={};return Array.from({length:24},(_,i)=>{const who=CM_ORDER[2*i],kind=CM_ORDER[2*i+1]==="p"?"picks":"bans",team=f?(who==="F"?f:other(f)):"",key=who+kind,idx=c[key]=(c[key]??-1)+1;return{n:i+1,who,team,kind,idx}})}
+const cmReady=()=>!!(S.draft.side&&S.draft.first);
+const filled=st=>st.team&&!!S.draft[st.team][st.kind][st.idx];
+const cmNext=()=>cmReady()?cmSteps().find(st=>!filled(st))||null:null;
+let REP=null; /* a filled slot chosen for swapping: {team,kind,idx} */
+const teamName=t=>t==="us"?"Direborn":(S.draft.enemy||"Enemy");
+function place(id){if(!H.has(id))return;
+  if(REP){const a=S.draft[REP.team][REP.kind];if(a[REP.idx]===id){REP=null;renderDraft();return}if(used().has(id))return toast(nm(id)+" is already in the draft");a[REP.idx]=id;REP=null;putDraft();return}
+  if(!cmReady())return toast("Set Direborn's side and who has first pick first");
+  if(used().has(id))return toast(nm(id)+" is already in the draft");
+  const st=cmNext();if(!st)return toast("The draft is complete");
+  S.draft[st.team][st.kind].push(id);S.draft.log=[...(S.draft.log||[]),st.team+"-"+st.kind].slice(-30);putDraft()}
+function cmColHTML(side){const d=S.draft,ready=cmReady(),nx=cmNext(),
+    team=d.side?(side===d.side?"us":"them"):"",steps=cmSteps().filter(st=>d.first&&team?st.team===team:st.who==="F");
+  const head=`<h3>${side==="radiant"?"Radiant":"Dire"}<small>${team?esc(teamName(team)):"&nbsp;"}</small></h3>`;
+  return `<div class="cmcol ${team&&d.first?team:"nil"}">${head}${steps.map(st=>{const id=team&&d.first?d[st.team][st.kind][st.idx]:null,k=st.kind==="picks"?"p":"b",
+    on=REP&&REP.team===st.team&&REP.kind===st.kind&&REP.idx===st.idx;
+    return id?`<button class="cms ${k} f${on?" rep":""}" data-rep="${st.team}-${st.kind}-${st.idx}" title="${esc(nm(id))}: click to swap" aria-label="${esc(nm(id))}, step ${st.n}. Click to swap">${pt(H.get(id))}<span class="num">${st.n}</span></button>`
+      :`<span class="cms ${k}${ready&&nx&&nx.n===st.n?" nx":""}" aria-label="Step ${st.n}, ${st.kind==="picks"?"pick":"ban"}"><span class="num">${st.n}</span></span>`}).join("")}</div>`}
+function cmTitle(){const d=S.draft;if(!cmReady())return "Waiting for side and pick to be set…";
+  if(REP){const id=d[REP.team][REP.kind][REP.idx];return `<span class="g">Swapping ${esc(nm(id))}</span>: choose a hero, or Esc to cancel`}
+  const st=cmNext();if(!st)return "Draft complete";
+  return `Step ${st.n} of 24 · <span class="${st.team==="us"?"u":"t"}">${esc(teamName(st.team))} ${st.kind==="picks"?"pick":"ban"}</span>`}
 function score(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B=[];
   for(const h of H.values()){if(u.has(h.id))continue;let s=0,b=0;const why=[],bwhy=[];
     for(const e of relOf(h.id)){if((e.k==="synergy"||e.k==="combo")&&us.includes(e.o)){s+=e.r;why.push(["p",`${e.k==="combo"?"Combo":"Synergy"} ${nm(e.o)} +${e.r}`])}
@@ -497,17 +546,14 @@ function score(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B
 const whyHTML=w=>`<div class="why">${w.map(([c,t])=>`<span class="${c}">${esc(t)}</span>`).join("")}</div>`;
 const tags=h=>`${h.flex?'<span class="tag g">FLEX</span>':""}${(h.roles||[]).map(r=>`<span class="tag">Pos ${r}</span>`).join("")}`;
 const sgHTML=(l,emp,ban,off=0)=>l.length?l.map((x,i)=>`<button class="sg" data-h="${esc(x.h.id)}"><span class="rk">${i+1+off}</span>${pt(x.h)}<span><b>${esc(x.h.name)}</b> ${tags(x.h)}${whyHTML(x.why)}</span><span class="sc${ban?" bad":""}">${x.s>0?"+":""}${x.s}</span></button>`).join(""):`<p class="empty">${emp}</p>`;
-function renderDraft(){if(document.activeElement!==$("enemy"))$("enemy").value=S.draft.enemy||"";
-  $("usCount").textContent=`${S.draft.us.picks.length}/5 picks`;$("thCount").textContent=`${S.draft.them.picks.length}/5 picks`;
-  $("usPicks").innerHTML=slotHTML("us","picks");$("usBans").innerHTML=slotHTML("us","bans");$("thPicks").innerHTML=slotHTML("them","picks");$("thBans").innerHTML=slotHTML("them","bans");
-  $("modes").innerHTML=MODES.map(([m,t])=>`<button class="${m===mode?"on":""}${m.startsWith("them")?" th":""}" data-mode="${m}" aria-pressed="${m===mode}">${t}</button>`).join("");
-  const q=$("dq").value.trim().toLowerCase();$("dwall").innerHTML=wallHTML([...H.values()],{draft:true,used:used(),q});jump("dwall",q);
-  $("needRole").innerHTML=[0,1,2,3,4,5].map(p=>`<button class="chip${need===p?" on":""}" data-need="${p}">${p?"Pos "+p:"Any role"}</button>`).join("");
-  const pro=SRC==="pro"&&PRO,[P,B]=pro?proLists():score(),b=P[0];
-  $("bestCard").innerHTML=b?`<div class="mut" style="font-weight:700;margin-bottom:8px">Best pick${need?" for pos "+need:""} ${srcTag()}</div><div class="best">${pt(b.h)}<div><div class="big">${b.s>0?"+":""}${b.s}</div><h2>${esc(b.h.name)}</h2><div>${tags(b.h)}</div>${whyHTML(b.why)}</div></div>`
-    :`<h2 style="margin:0 0 4px;font-size:22px">Who should we pick?</h2><p class="mut" style="font-size:14px;margin:0">${pro?"Nothing to suggest for this role from pro games yet.":"Add heroes to either side and the best pick appears here, ranked from your team's synergy, combo and counter ratings."}</p>`;
-  $("sugPick").innerHTML=sgHTML(P.slice(1),P.length?"No other matches yet.":"Nothing yet.",false,1);
-  $("sugBan").innerHTML=sgHTML(B,"Nothing flagged yet.",true);srcLabels()}
+function renderDraft(){const d=S.draft;if(document.activeElement!==$("enemy"))$("enemy").value=d.enemy||"";
+  if(REP&&!d[REP.team][REP.kind][REP.idx])REP=null;
+  $("cmTitle").innerHTML=cmTitle();
+  $("cmSide").innerHTML=[["radiant","Radiant"],["dire","Dire"]].map(([v,t])=>`<button class="${d.side===v?"on":""}" data-cmside="${v}" aria-pressed="${d.side===v}">${t}</button>`).join("");
+  $("cmFirst").innerHTML=[["us","Direborn"],["them",d.enemy||"Enemy"]].map(([v,t])=>`<button class="${d.first===v?"on":""}" data-cmfirst="${v}" aria-pressed="${d.first===v}">${esc(t)}</button>`).join("");
+  $("cmCols").innerHTML=cmColHTML("radiant")+cmColHTML("dire");
+  $("dwall").closest(".cmleft").classList.toggle("wait",!cmReady()&&!REP);
+  const q=$("dq").value.trim().toLowerCase();$("dwall").innerHTML=wallHTML([...H.values()],{draft:true,used:used(),q})}
 
 
 
@@ -558,7 +604,7 @@ function proLists(){const u=used(),avail=[...PRO.byDid].filter(([id])=>!u.has(id
 let SRC="our";try{SRC=localStorage.getItem("direborn-src")==="pro"?"pro":"our"}catch(e){}
 const srcTag=()=>SRC==="pro"&&PRO?`<span class="ptag">${esc(PRO.label)}</span>`:'<span class="otag">Our data</span>';
 function srcLabels(){for(const e of document.querySelectorAll(".srcl"))e.outerHTML=`<span class="srcl">${srcTag()}</span>`;
-  $("banSub").textContent=SRC==="pro"&&PRO?(S.draft.us.picks.length+S.draft.them.picks.length?"Heroes with strong pro results against our picks or alongside theirs.":"Most contested heroes still open."):"Heroes that counter our picks or pair with theirs.";
+  if($("banSub"))$("banSub").textContent=SRC==="pro"&&PRO?(S.draft.us.picks.length+S.draft.them.picks.length?"Heroes with strong pro results against our picks or alongside theirs.":"Most contested heroes still open."):"Heroes that counter our picks or pair with theirs.";
   if(PRO)$("srcPro").textContent=PRO.short||PRO.label;
   for(const x of document.querySelectorAll("#srcsw button")){const on=x.dataset.src===SRC;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)}
   $("srcPro").disabled=!PRO}
@@ -597,12 +643,13 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.id==="hhide"){putMeta(IN.a,{hidden:true});IN.a=null;IN.box="a";refresh();return}
   if(t.dataset.ed){const L=S.links[t.dataset.ed],a=IN.a;if(!L)return;IN.edit=t.dataset.ed;IN.b=L.a===a?L.b:L.a;IN.k=L.type==="counter"?(L.a===a?"counters":"counteredBy"):L.type;IN.r=Math.min(3,Math.max(1,+L.rating||2));IN.note=L.note||"";renderInput();$("editor").scrollIntoView({behavior:"smooth",block:"start"});return}
   if(t.dataset.del){if(t.dataset.sure)delLink(t.dataset.del);else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Delete"}},3000)}return}
-  if(t.dataset.mode){mode=t.dataset.mode;renderDraft();$("dq").focus();return}
-  if(t.dataset.rm){const[s,k,i]=t.dataset.rm.split("-");S.draft[s][k].splice(+i,1);putDraft();return}
+  if(t.dataset.cmside){S.draft.side=S.draft.side===t.dataset.cmside?"":t.dataset.cmside;putDraft();return}
+  if(t.dataset.cmfirst){S.draft.first=S.draft.first===t.dataset.cmfirst?"":t.dataset.cmfirst;REP=null;putDraft();return}
+  if(t.dataset.rep){const[tm,k,i]=t.dataset.rep.split("-"),same=REP&&REP.team===tm&&REP.kind===k&&REP.idx===+i;REP=same?null:{team:tm,kind:k,idx:+i};renderDraft();if(REP)$("dq").focus();return}
   if(t.dataset.need){need=+t.dataset.need;renderDraft();return}
   if(t.dataset.src){setSrc(t.dataset.src);return}
-  if(t.id==="undo"){const lg=S.draft.log||[],m=lg.pop();if(m){const[s,k]=m.split("-");S.draft[s][k].pop();putDraft()}return}
-  if(t.id==="reset"){if(t.dataset.sure){const en=S.draft.enemy;S.draft=emptyDraft();S.draft.enemy=en;mode="us-picks";putDraft()}else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Reset"}},3000)}return}
+  if(t.id==="undo"){const lg=S.draft.log||[],m=lg.pop();if(m){const[s,k]=m.split("-");S.draft[s][k].pop();REP=null;putDraft()}return}
+  if(t.id==="reset"){if(t.dataset.sure){const{enemy,side,first}=S.draft;S.draft={...emptyDraft(),enemy,side,first};REP=null;putDraft()}else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Reset"}},3000)}return}
   if(t.id==="addHero"){const n=($("iq2").value||"").trim();if(!n)return toast("Type the new hero's name in the search box first");
     const id=slug(n);if(!id)return;if(H.has(id))return toast(n+" already exists");putMeta(id,{custom:true,name:n.slice(0,40),attr:"uni",hidden:false});$("iq2").value="";choose(id);return}
 });
@@ -695,6 +742,7 @@ function renderHist(){if(!HIST)return;const tn=HSEL.team,D=teamData(tn);
 const hPop=(which)=>{for(const [b,p] of [["hTeamBtn","hTeamPop"],["hTourBtn","hTourPop"]]){const open=b===which&&$(p).hidden;$(p).hidden=!open;$(b).setAttribute("aria-expanded",open)}};
 $("hTeamBtn").addEventListener("click",()=>hPop("hTeamBtn"));$("hTourBtn").addEventListener("click",()=>hPop("hTourBtn"));
 document.addEventListener("click",e=>{if(!e.target.closest(".hdd"))hPop(null)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&REP){REP=null;renderDraft();return}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(!$("hTeamPop").hidden||!$("hTourPop").hidden)){const b=!$("hTeamPop").hidden?"hTeamBtn":"hTourBtn";hPop(null);$(b).focus()}});
 $("v-history").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
   if(t.dataset.hteam||t.dataset.ht)setTimeout(()=>hPop(null));
