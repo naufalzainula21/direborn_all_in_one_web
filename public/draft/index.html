@@ -229,8 +229,9 @@ body:has(#v-draft.cur) main{max-width:1840px}
 .cms.nx{border-color:var(--tc);box-shadow:0 0 0 1px var(--tc),0 0 16px -2px var(--tc);animation:cmnx 1.4s ease-in-out infinite}
 @keyframes cmnx{50%{box-shadow:0 0 0 1px var(--tc),0 0 4px -2px var(--tc)}}
 .cms.rep{box-shadow:0 0 0 2px var(--gold)}
-.cmleft.wait #dwall{opacity:.55}
-@media (prefers-reduced-motion:reduce){.cms.nx{animation:none}}
+.cmg.need .seg{border-radius:12px;box-shadow:0 0 0 2px var(--gold);animation:cmneed 1.6s ease-in-out infinite}.cmg.need>span{color:var(--gold)}
+@keyframes cmneed{50%{box-shadow:0 0 0 2px transparent}}
+@media (prefers-reduced-motion:reduce){.cms.nx,.cmg.need .seg{animation:none}}
 @media(max-width:1000px){.cmlay{grid-template-columns:minmax(0,1fr)}.cmord{position:static;order:-1}.cmcols{max-width:420px;margin:auto}}
 @media(max-width:700px){#dwall{grid-template-columns:minmax(0,1fr)}.cmcols{max-width:250px}}
 /* draft history */
@@ -530,7 +531,7 @@ function cmColHTML(side){const d=S.draft,ready=cmReady(),nx=cmNext(),
     on=REP&&REP.team===st.team&&REP.kind===st.kind&&REP.idx===st.idx;
     return id?`<button class="cms ${k} f${on?" rep":""}" data-rep="${st.team}-${st.kind}-${st.idx}" title="${esc(nm(id))}: click to swap" aria-label="${esc(nm(id))}, step ${st.n}. Click to swap">${pt(H.get(id))}<span class="num">${st.n}</span></button>`
       :`<span class="cms ${k}${ready&&nx&&nx.n===st.n?" nx":""}" aria-label="Step ${st.n}, ${st.kind==="picks"?"pick":"ban"}"><span class="num">${st.n}</span></span>`}).join("")}</div>`}
-function cmTitle(){const d=S.draft;if(!cmReady())return "Waiting for side and pick to be set…";
+function cmTitle(){const d=S.draft;if(!cmReady())return "Waiting for side and pick to be set…<div class=\"mut\" style=\"font-family:Inter,sans-serif;font-size:13px;font-weight:600;margin-top:2px\">Choose Direborn's side and who has first pick below</div>";
   if(REP){const id=d[REP.team][REP.kind][REP.idx];return `<span class="g">Swapping ${esc(nm(id))}</span>: choose a hero, or Esc to cancel`}
   const st=cmNext();if(!st)return "Draft complete";
   return `Step ${st.n} of 24 · <span class="${st.team==="us"?"u":"t"}">${esc(teamName(st.team))} ${st.kind==="picks"?"pick":"ban"}</span>`}
@@ -552,7 +553,7 @@ function renderDraft(){const d=S.draft;if(document.activeElement!==$("enemy"))$(
   $("cmSide").innerHTML=[["radiant","Radiant"],["dire","Dire"]].map(([v,t])=>`<button class="${d.side===v?"on":""}" data-cmside="${v}" aria-pressed="${d.side===v}">${t}</button>`).join("");
   $("cmFirst").innerHTML=[["us","Direborn"],["them",d.enemy||"Enemy"]].map(([v,t])=>`<button class="${d.first===v?"on":""}" data-cmfirst="${v}" aria-pressed="${d.first===v}">${esc(t)}</button>`).join("");
   $("cmCols").innerHTML=cmColHTML("radiant")+cmColHTML("dire");
-  $("dwall").closest(".cmleft").classList.toggle("wait",!cmReady()&&!REP);
+  $("cmSide").closest(".cmg").classList.toggle("need",!d.side);$("cmFirst").closest(".cmg").classList.toggle("need",!d.first);
   const q=$("dq").value.trim().toLowerCase();$("dwall").innerHTML=wallHTML([...H.values()],{draft:true,used:used(),q})}
 
 
