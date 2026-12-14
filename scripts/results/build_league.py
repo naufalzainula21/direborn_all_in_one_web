@@ -131,7 +131,36 @@ for d in sorted(games.values(), key=lambda d: d['start_time']):
         'rp': side(d, True), 'dp': side(d, False),
     })
 os.makedirs(os.path.dirname(os.path.join(ROOT, args.out)), exist_ok=True)
-json.dump({'key': args.key, 'name': args.name, 'updated': int(time.time()), 'games': out},
+# Team tag and logo (Steam CDN link from OpenDota). A team's logo link can go dead
+# when it changes its logo, so every link seen for it (this league first, then other
+# cached games, newest first) is tried and the first that loads is kept.
+import glob
+cands, info = {}, {}
+def note(d, newest_first_rank):
+    for side in ('radiant', 'dire'):
+        t = (d or {}).get(f'{side}_team') or {}
+        n = tname(d.get(f'{side}_team_id'), d.get(f'{side}_name') or t.get('name') or '')
+        if not n: continue
+        if t.get('tag', '').strip(): info.setdefault(n, {}).setdefault('tag', t['tag'].strip())
+        if t.get('logo_url'): cands.setdefault(n, []).append((newest_first_rank, -d.get('start_time', 0), t['logo_url']))
+for d in games.values(): note(d, 0)
+names = {squash(n) for n in TEAM.values()} | {squash(g['rad']) for g in out} | {squash(g['dire']) for g in out}
+for f in glob.glob(os.path.join(args.cache, 'm_*.json')):
+    try: d = json.load(open(f))
+    except Exception: continue
+    if not isinstance(d, dict) or d.get('match_id') in games: continue
+    if squash(d.get('radiant_name') or '') in names or squash(d.get('dire_name') or '') in names: note(d, 1)
+def loads(u):
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(u, method='HEAD', headers={'User-Agent': 'DirebornTeamHub/1.0'}), timeout=20)
+        return r.status == 200
+    except Exception: return False
+for n in {g['rad'] for g in out} | {g['dire'] for g in out}:
+    info.setdefault(n, {})
+    for _, _, u in sorted(set(cands.get(n, []))):
+        if loads(u): info[n]['logo'] = u; break
+    print(f"  logo {'ok  ' if info[n].get('logo') else 'none'} {n}")
+json.dump({'key': args.key, 'name': args.name, 'updated': int(time.time()), 'teams': {k: v for k, v in info.items() if k in {g['rad'] for g in out} | {g['dire'] for g in out}}, 'games': out},
           open(os.path.join(ROOT, args.out), 'w'), ensure_ascii=False, separators=(',', ':'))
 c = Counter(); [c.update([g['rad'], g['dire']]) for g in out]
 print(len(out), 'games ->', args.out, f'({calls[0]} OpenDota calls)')

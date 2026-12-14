@@ -234,6 +234,15 @@ form.add .full{grid-column:1/-1}
 .hord .pt{width:100%;box-shadow:0 0 0 2px var(--tc)}.hord .c.b .pt{filter:grayscale(1) brightness(.75)}
 .hord .c span{display:block;font-size:11px;color:var(--mut);margin-top:3px;white-space:nowrap}
 .hmeta a.chip{display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--p1)}
+.hsec{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:14px 0 6px}
+.hbox{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.hbox--t{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.hcard{display:flex;align-items:center;gap:10px;min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--p1);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.hcard:hover{border-color:var(--us)}.hcard:focus-visible{outline:2px solid var(--us);outline-offset:1px}
+.hcard.on{border:2px solid var(--us);padding:9px 11px;background:color-mix(in srgb,var(--us) 9%,var(--p1))}
+.hct{display:flex;flex-direction:column;gap:2px;min-width:0}.hct b{font-size:14px;line-height:1.2}.hct span{font-size:12px;color:var(--mut)}
+.hlg{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:var(--p3);font-size:12px;font-weight:800;color:var(--mut);overflow:hidden}
+.hlg img{width:100%;height:100%;object-fit:contain}
+@media (max-width:600px){.hbox{display:flex;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}.hcard{flex:0 0 200px;scroll-snap-align:start}}
 .hrl{align-self:center;min-width:86px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
 .hsc.n,.hres.n{color:var(--mut);background:var(--p3)}
 .hnone{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:8px;background:var(--p3);font-size:10px;color:var(--mut);text-align:center;padding:2px}
@@ -321,8 +330,10 @@ form.add .full{grid-column:1/-1}
   <section class="view" id="v-history">
     <h1>Draft <em>history</em></h1>
     <p class="sub">Official drafts from OpenDota: every Direborn game, plus every team in EPL S21. Pick a team, a tournament, then a match.</p>
-    <div class="tabs" id="hTeams" role="group" aria-label="Team"></div>
-    <div class="tabs" id="hTours" role="group" aria-label="Tournament"></div>
+    <div class="hsec">Team</div>
+    <div class="hbox" id="hTeams" role="group" aria-label="Team"></div>
+    <div class="hsec">Tournament</div>
+    <div class="hbox hbox--t" id="hTours" role="group" aria-label="Tournament"></div>
     <div class="hlay">
       <div class="hside">
         <div class="panel hlist" id="hList"><span class="mut">Loading games…</span></div>
@@ -625,6 +636,8 @@ let HIST=null;const HSEL={team:US,t:"all",s:null,g:null};
 const hid=n=>{const a=PRO_ALIAS[n]||n,id=KEEP[a]||slug(a);return H.has(id)?id:null};
 const hpt=n=>{const id=hid(n);return id?pt(H.get(id)):`<span class="hnone">${esc(n)}</span>`};
 const hday=t=>new Date((t+7*3600)*1000).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
+const hlogo=t=>{const i=HIST.info[t]||{};const ini=(i.tag||t.split(/\s+/).filter(w=>!/^(team|esports?|gaming)$/i.test(w)).map(w=>w[0]).join("")).slice(0,4).toUpperCase();
+  return i.logo?`<span class="hlg"><img src="${esc(i.logo)}" alt="" loading="lazy" onerror="this.parentNode.textContent='${esc(ini)}'"></span>`:`<span class="hlg">${esc(ini)}</span>`};
 const hdur=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
 /** A league game seen from one team's side, in the same shape as Direborn's own games. */
 const pov=(g,key,T)=>{const r=g.rad===T;return{id:g.id,t:g.t,dur:g.dur,lg:key,opp:r?g.dire:g.rad,w:g.rw===r,side:r?"Radiant":"Dire",
@@ -637,7 +650,9 @@ function seriesOf(G){const S=[];for(const g of [...G].sort((a,b)=>a.t-b.t)){cons
 async function loadHist(){try{const cfg=(window.DIREBORN_CONFIG||{}).leagues||[];
   const [own,...lgs]=await Promise.all([fetch("/data/direborn-games.json").then(r=>r.ok?r.json():[]),...cfg.map(c=>fetch(c.url).then(r=>r.ok?r.json():null).catch(()=>null))]);
   const L=lgs.filter(Boolean),teams=new Set();for(const l of L)for(const g of l.games){teams.add(g.rad);teams.add(g.dire)}teams.delete(US);
-  HIST={own,L,teams:[US,...[...teams].sort()],cache:new Map()};renderHist()}catch(e){$("hList").innerHTML='<span class="mut">Couldn\'t load the game history. Try again later.</span>'}}
+  const info={};for(const l of L)for(const [n,v] of Object.entries(l.teams||{}))info[n]={...v,...info[n]};
+  info[US]={...info[US],logo:"assets/logo.png"};
+  HIST={own,L,info,teams:[US,...[...teams].sort()],cache:new Map()};renderHist()}catch(e){$("hList").innerHTML='<span class="mut">Couldn\'t load the game history. Try again later.</span>'}}
 /** Series for the chosen team: Direborn = own games (all tournaments) plus league games not in them; others = league games. */
 function teamData(T){if(HIST.cache.has(T))return HIST.cache.get(T);
   const G=T===US?[...HIST.own]:[],have=new Set(G.map(g=>g.id));
@@ -648,9 +663,10 @@ function renderHist(){if(!HIST)return;const tn=HSEL.team,D=teamData(tn);
   if(HSEL.g){const s=D.S.find(x=>x.games.some(g=>g.id===HSEL.g));if(s){HSEL.s=s.id;if(HSEL.t!=="all"&&HSEL.t!==s.lg)HSEL.t=s.lg}}
   const list=D.S.filter(s=>HSEL.t==="all"||s.lg===HSEL.t);
   if(!list.some(s=>s.id===HSEL.s)&&list.length){HSEL.s=list[0].id;HSEL.g=null}
-  $("hTeams").innerHTML=`<span class="hrl">Team</span>`+HIST.teams.map(t=>`<button class="chip${tn===t?" on":""}" data-hteam="${esc(t)}" aria-pressed="${tn===t}">${esc(t)}</button>`).join("");
-  const cnt=k=>D.S.filter(s=>k==="all"||s.lg===k).length;
-  $("hTours").innerHTML=`<span class="hrl">Tournament</span>`+["all",...D.T].map(k=>`<button class="chip${HSEL.t===k?" on":""}" data-ht="${esc(k)}" aria-pressed="${HSEL.t===k}">${esc(k==="all"?"All":HT[k]||k)} <span class="mut">${cnt(k)}</span></button>`).join("");
+  const rec=S=>{const f=S.filter(s=>!s.live),w=f.filter(s=>s.w>s.l).length;return`${w}–${f.length-w}`};
+  $("hTeams").innerHTML=HIST.teams.map(t=>{const d=teamData(t);return`<button class="hcard${tn===t?" on":""}" data-hteam="${esc(t)}" aria-pressed="${tn===t}">${hlogo(t)}<span class="hct"><b>${esc(t)}</b><span>${rec(d.S)} in series · ${d.S.reduce((a,s)=>a+s.games.length,0)} games</span></span></button>`}).join("");
+  const span=S=>{if(!S.length)return"";const a=Math.min(...S.map(s=>s.t)),b=Math.max(...S.map(s=>s.games[s.games.length-1].t));return hday(a)===hday(b)?hday(a):`${hday(a)} – ${hday(b)}`};
+  $("hTours").innerHTML=["all",...D.T].map(k=>{const S=D.S.filter(s=>k==="all"||s.lg===k);return`<button class="hcard ht${HSEL.t===k?" on":""}" data-ht="${esc(k)}" aria-pressed="${HSEL.t===k}"><span class="hct"><b>${esc(k==="all"?"All tournaments":HT[k]||k)}</b><span>${span(S)}</span><span>${rec(S)} in series · ${S.length} ${S.length===1?"match":"matches"}</span></span></button>`}).join("");
   let html="",last=null;for(const s of list){if(HSEL.t==="all"&&s.lg!==last){html+=`<div class="hgrp">${esc(HT[s.lg]||s.lg)}</div>`;last=s.lg}
     html+=`<button class="hser${s.id===HSEL.s?" on":""}" data-hs="${s.id}"><span class="d">${hday(s.t)}</span><span class="o">vs ${esc(s.opp)}${s.live?'<span class="st">In progress</span>':s.games[0].st?`<span class="st">${esc(s.games[0].st)}</span>`:""}</span><span class="hsc ${s.live?"n":s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></button>`}
   $("hList").innerHTML=html||'<span class="mut">No games.</span>';
