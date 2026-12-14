@@ -224,7 +224,10 @@ form.add .full{grid-column:1/-1}
 .hpk .c{padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}.hpk .pt{width:100%}
 .hpk .n{display:block;font-weight:700;font-size:13px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hpk .s{display:block;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hbn{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}.hbn .c{padding:0;border:0;background:none;cursor:pointer;position:relative}
-.hbn .pt{width:100%;filter:grayscale(1) brightness(.75)}.hbn .c::after{content:"";position:absolute;left:8%;right:8%;top:45%;height:2px;background:#ff5a3ccc;transform:rotate(-20deg)}
+.hbn .pt{width:100%;filter:grayscale(1) brightness(.75)}.hbn .c::after{content:"";position:absolute;left:8%;right:8%;top:28%;height:2px;background:#ff5a3ccc;transform:rotate(-20deg)}
+.hbn .bn{display:block;margin-top:3px;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}.hbn .bn b{color:var(--ink)}
+.hfp{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;vertical-align:middle}
+.hfp.one{background:var(--gold);color:#2a1e08}.hfp.two{background:var(--p3);color:var(--mut);border:1px solid var(--line)}
 .hlbl{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:12px 0 6px}
 .hord{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px}
 .hord .c{padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:center;min-width:0}
@@ -640,14 +643,15 @@ function renderHist(){if(!HIST)return;const list=hSeries();
   const s=HIST.S.find(x=>x.id===HSEL.s);if(!s){$("hView").innerHTML="";return}
   const g=s.games.find(x=>x.id===HSEL.g)||s.games[0];HSEL.g=g.id;
   const opp=esc(s.opp),fp=g.pb.find(x=>x.p),player=n=>{const p=g.us.find(x=>x.h===n)||g.them.find(x=>x.h===n);return p?`<span class="s">${esc(p.n)} · ${p.k}/${p.d}/${p.a}</span>`:""};
+  const fpUs=fp?fp.us:null,pickTag=us=>fpUs===null?"":`<span class="hfp ${fpUs===us?"one":"two"}">${fpUs===us?"First pick":"Second pick"}</span>`;
   const team=(us)=>{const P=g.pb.filter(x=>x.us===us&&x.p),B=g.pb.filter(x=>x.us===us&&!x.p);const go=n=>{const id=hid(n);return id?` data-gohero="${id}"`:""};
-    return`<div class="panel hteam" style="--tc:var(--${us?"us":"them"})"><h3>${us?"Direborn":opp}${(g.side==="Radiant")===us?" · Radiant":" · Dire"}</h3>
+    return`<div class="panel hteam" style="--tc:var(--${us?"us":"them"})"><h3>${us?"Direborn":opp}${(g.side==="Radiant")===us?" · Radiant":" · Dire"} ${pickTag(us)}</h3>
       <div class="hlbl">Picks</div><div class="hpk">${P.map(x=>`<button class="c"${go(x.h)} title="${x.o+1}. ${esc(x.h)}">${hpt(x.h)}<span class="n">${x.o+1}. ${esc(x.h)}</span>${player(x.h)}</button>`).join("")}</div>
-      <div class="hlbl">Bans</div><div class="hbn">${B.map(x=>`<button class="c"${go(x.h)} title="${x.o+1}. ban ${esc(x.h)}">${hpt(x.h)}</button>`).join("")}</div></div>`};
+      <div class="hlbl">Bans</div><div class="hbn">${B.map(x=>`<button class="c"${go(x.h)} title="${x.o+1}. ban ${esc(x.h)}">${hpt(x.h)}<span class="bn"><b>${x.o+1}</b> ${esc(x.h)}</span></button>`).join("")}</div></div>`};
   const ord=g.pb.map(x=>{const id=hid(x.h);return`<button class="c${x.p?"":" b"}" style="--tc:var(--${x.us?"us":"them"})"${id?` data-gohero="${id}"`:""} title="${x.o+1}. ${x.us?"Direborn":opp} ${x.p?"pick":"ban"}: ${esc(x.h)}">${hpt(x.h)}<span>${x.o+1} · ${x.p?"Pick":"Ban"}</span></button>`}).join("");
   $("hView").innerHTML=`<div class="panel"><div class="hhd"><div><div class="mut">${esc(HT[s.lg]||s.lg)}${g.st?" · "+esc(g.st):""} · ${hday(s.t)}</div><h2>Direborn vs ${opp}</h2></div><span class="hres ${s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></div>
     <div class="hgames" role="group" aria-label="Game">${s.games.map((x,i)=>`<button class="chip ${x.w?"w":"l"}${x.id===g.id?" on":""}" data-hg="${x.id}" aria-pressed="${x.id===g.id}">Game ${i+1} · ${x.w?"Win":"Loss"} · ${hdur(x.dur)}</button>`).join("")}</div>
-    <div class="hmeta"><span><b>${g.w?"Direborn won":esc(s.opp)+" won"}</b> ${g.ks[0]}–${g.ks[1]} kills</span><span>Direborn on ${g.side}</span><span>First pick: ${fp?(fp.us?"Direborn":opp):"–"}</span><span>First ban: ${g.pb[0]?(g.pb[0].us?"Direborn":opp):"–"}</span><a class="chip" href="https://www.opendota.com/matches/${g.id}" target="_blank" rel="noreferrer">OpenDota ↗</a></div>
+    <div class="hmeta"><span><b>${g.w?"Direborn won":esc(s.opp)+" won"}</b> ${g.ks[0]}–${g.ks[1]} kills</span><span>Direborn on ${g.side}</span><span>First pick: <b>${fp?(fp.us?"Direborn":opp):"–"}</b> · Second pick: <b>${fp?(fp.us?opp:"Direborn"):"–"}</b></span><span>First ban: ${g.pb[0]?(g.pb[0].us?"Direborn":opp):"–"}</span><a class="chip" href="https://www.opendota.com/matches/${g.id}" target="_blank" rel="noreferrer">OpenDota ↗</a></div>
     <div class="hteams">${team(true)}${team(false)}</div>
     <div class="hlbl" style="margin-top:16px">Draft order</div><div class="hord">${ord}</div>
     <p class="mut" style="margin:10px 0 0">Red = Direborn, blue = ${opp}. Grey = ban. Tap a hero to open its page.</p></div>`}
