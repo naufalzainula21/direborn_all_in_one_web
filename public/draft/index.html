@@ -181,6 +181,7 @@ form.add .full{grid-column:1/-1}
 .best .big{font-size:44px;font-weight:800;color:var(--ok);line-height:1}.best h2{margin:2px 0 6px;font-size:26px;letter-spacing:-.02em}
 .why{font-size:13px;color:var(--mut)}.why span{display:inline-block;background:var(--p2);border-radius:6px;padding:1px 7px;margin:2px 3px 0 0}
 .why span.p{color:var(--pos)}.why span.n{color:var(--neg)}
+.tag.pp{background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 45%,transparent)}
 .list{margin-top:4px}.sg{display:grid;grid-template-columns:22px 80px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:7px 4px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;min-height:0}
 .sg:hover{background:var(--p2)}.sg .rk{color:var(--mut);font-size:12px;text-align:right}.sg .pt{width:80px}.sg b{font-size:14px}.sg .sc{font-weight:800;font-size:16px;color:var(--ok)}.sg .sc.bad{color:var(--gold)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
@@ -574,7 +575,11 @@ function score(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B
     if(why.length&&(!need||(h.roles||[]).includes(need)||h.flex))P.push({h,s,why});if(bwhy.length)B.push({h,s:b,why:bwhy})}
   const srt=(a,b)=>b.s-a.s||a.h.name.localeCompare(b.h.name);return[P.sort(srt).slice(0,12),B.sort(srt).slice(0,8)]}
 const whyHTML=w=>`<div class="why">${w.map(([c,t])=>`<span class="${c}">${esc(t)}</span>`).join("")}</div>`;
-const tags=h=>`${h.flex?'<span class="tag g">FLEX</span>':""}${(h.roles||[]).map(r=>`<span class="tag">Pos ${r}</span>`).join("")}`;
+/* Position tags. Our data: the roles the team set. Pro data: positions from the chosen Tier 1 games
+   (every position with at least 25% of the hero's picks, the same rule the Pos filter uses there); the team's roles are not shown or changed. */
+const proPos=id=>{const p=PRO&&PRO.byDid.get(id);if(!p||!p.picks)return[];return(p.pos||[]).filter(x=>x.games>=Math.max(1,p.picks*.25)).map(x=>x.pos)};
+const tags=h=>SRC==="pro"&&PRO?proPos(h.id).map(r=>`<span class="tag pp" title="Tier 1 position (${esc(PRO.short||PRO.label)})">Pos ${r}</span>`).join("")
+  :`${h.flex?'<span class="tag g">FLEX</span>':""}${(h.roles||[]).map(r=>`<span class="tag">Pos ${r}</span>`).join("")}`;
 const sgHTML=(l,emp,ban,off=0)=>l.length?l.map((x,i)=>`<button class="sg" data-h="${esc(x.h.id)}"><span class="rk">${i+1+off}</span>${pt(x.h)}<span><b>${esc(x.h.name)}</b> ${tags(x.h)}${whyHTML(x.why)}</span><span class="sc${ban?" bad":""}">${x.s>0?"+":""}${x.s}</span></button>`).join(""):`<p class="empty">${emp}</p>`;
 function renderDraft(){const d=S.draft;if(document.activeElement!==$("enemy"))$("enemy").value=d.enemy||"";
   if(REP&&!d[REP.team][REP.kind][REP.idx])REP=null;
