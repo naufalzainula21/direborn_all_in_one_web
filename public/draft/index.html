@@ -272,7 +272,7 @@ form.add .full{grid-column:1/-1}
 <div class="sb" id="sb">
   <div class="sb-in">
     <span class="sb-t">Draft Simulator</span>
-    <nav id="dnav" aria-label="Draft Simulator"><a href="#heroes" data-v="heroes">Heroes</a><a href="#input" data-v="input">Input</a><a href="#draft" data-v="draft">Draft</a><a href="#intel" data-v="intel">Intel</a><a href="#history" data-v="history">History</a></nav>
+    <nav id="dnav" aria-label="Draft Simulator"><a href="#heroes" data-v="heroes">Heroes</a><a href="#input" data-v="input">Input</a><a href="#draft" data-v="draft">Draft</a><a href="#history" data-v="history">History</a></nav>
     <div class="sb-r"><div class="srcsw" id="srcsw" role="group" aria-label="Data source"><button type="button" data-src="our">Our data</button><button type="button" data-src="pro" id="srcPro">Pro data</button></div><div class="sync" id="sync"><i></i><span>Connecting…</span></div><button class="tbtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button></div>
   </div>
 </div>
@@ -329,14 +329,6 @@ form.add .full{grid-column:1/-1}
     </div>
   </section>
 
-  <section class="view" id="v-intel">
-    <h1>Draft <em>intel</em></h1>
-    <div class="bar"><span class="sub" style="flex:1 1 260px;margin:0">Follows the live draft. Keep this open in a second window beside Draft. Matchups with heroes in this draft are highlighted.</span>
-      <input type="search" id="iq" list="hl" placeholder="Look up any hero" aria-label="Look up hero"></div>
-    <div id="look"></div>
-    <div class="intel"><div style="--tc:var(--us)"><h3 class="colh">Direborn</h3><div id="iUsL"></div></div>
-      <div style="--tc:var(--them)"><h3 class="colh" id="iTh">Enemy</h3><div id="iThL"></div></div></div>
-  </section>
   <section class="view" id="v-history">
     <h1>Draft <em>history</em></h1>
     <p class="sub">Official drafts from OpenDota: every Direborn game, plus every team in EPL S21. Pick a team, a tournament, then a match.</p>
@@ -409,7 +401,7 @@ async function putMeta(id,patch){const cur={...(S.meta[id]||{}),...patch};S.meta
 async function putLink(lid,data){S.links[lid]=data;refresh();return write(()=>BE.link(lid,data))}
 async function delLink(lid){delete S.links[lid];refresh();return write(()=>BE.del(lid))}
 let dBusy=false,dDirty=false;
-async function putDraft(){renderDraft();renderIntel();if(local)return saveLocal();
+async function putDraft(){renderDraft();if(local)return saveLocal();
   if(dBusy){dDirty=true;return}dBusy=true;
   try{do{dDirty=false;await BE.draft(JSON.parse(JSON.stringify(S.draft)))}while(dDirty)}catch(e){onWriteErr(e)}dBusy=false}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -505,7 +497,7 @@ function score(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B
 const whyHTML=w=>`<div class="why">${w.map(([c,t])=>`<span class="${c}">${esc(t)}</span>`).join("")}</div>`;
 const tags=h=>`${h.flex?'<span class="tag g">FLEX</span>':""}${(h.roles||[]).map(r=>`<span class="tag">Pos ${r}</span>`).join("")}`;
 const sgHTML=(l,emp,ban,off=0)=>l.length?l.map((x,i)=>`<button class="sg" data-h="${esc(x.h.id)}"><span class="rk">${i+1+off}</span>${pt(x.h)}<span><b>${esc(x.h.name)}</b> ${tags(x.h)}${whyHTML(x.why)}</span><span class="sc${ban?" bad":""}">${x.s>0?"+":""}${x.s}</span></button>`).join(""):`<p class="empty">${emp}</p>`;
-function renderDraft(){if(document.activeElement!==$("enemy"))$("enemy").value=S.draft.enemy||"";$("iTh").textContent=S.draft.enemy||"Enemy";
+function renderDraft(){if(document.activeElement!==$("enemy"))$("enemy").value=S.draft.enemy||"";
   $("usCount").textContent=`${S.draft.us.picks.length}/5 picks`;$("thCount").textContent=`${S.draft.them.picks.length}/5 picks`;
   $("usPicks").innerHTML=slotHTML("us","picks");$("usBans").innerHTML=slotHTML("us","bans");$("thPicks").innerHTML=slotHTML("them","picks");$("thBans").innerHTML=slotHTML("them","bans");
   $("modes").innerHTML=MODES.map(([m,t])=>`<button class="${m===mode?"on":""}${m.startsWith("them")?" th":""}" data-mode="${m}" aria-pressed="${m===mode}">${t}</button>`).join("");
@@ -517,12 +509,6 @@ function renderDraft(){if(document.activeElement!==$("enemy"))$("enemy").value=S
   $("sugPick").innerHTML=sgHTML(P.slice(1),P.length?"No other matches yet.":"Nothing yet.",false,1);
   $("sugBan").innerHTML=sgHTML(B,"Nothing flagged yet.",true);srcLabels()}
 
-/* ---------- intel ---------- */
-function intelCard(id,hot){const h=H.get(id);if(!h)return"";return `<div class="panel ic"><div class="banner">${pt(h)}<div class="cap"><h2>${esc(h.name)}</h2><div>${tags(h)}</div></div></div>${SRC==="pro"&&PRO?(proIntelHTML(id,hot)||'<p class="empty">Not played in these pro games.</p>'):`${h.note?`<p style="margin:10px 0 0">${esc(h.note)}</p>`:""}${secsHTML(id,false,hot)}`}</div>`}
-function renderIntel(){const all=new Set([...S.draft.us.picks,...S.draft.them.picks]);
-  $("iUsL").innerHTML=S.draft.us.picks.map(id=>intelCard(id,all)).join("")||'<p class="empty">No picks yet.</p>';
-  $("iThL").innerHTML=S.draft.them.picks.map(id=>intelCard(id,all)).join("")||'<p class="empty">No picks yet.</p>';
-  const lk=[...H.values()].find(h=>h.name.toLowerCase()===$("iq").value.trim().toLowerCase());$("look").innerHTML=lk?`<div style="max-width:640px">${intelCard(lk.id,all)}</div>`:""}
 
 
 /* ---------- pro data (tournament stats from OpenDota) ----------
@@ -581,7 +567,7 @@ function proIntelHTML(id,hot){if(!PRO)return"";const p=PRO.byDid.get(id);if(!p)r
   const side=x=>S.draft.us.picks.includes(x)?"us":S.draft.them.picks.includes(x)?"them":"",me=side(id),rows=[];
   for(const o of hot||[]){if(o===id)continue;const same=me&&side(o)===me,m=same?PRO.pair.get(id+"|"+o):PRO.vs.get(id+"|"+o);if(m)rows.push([o,m,same?"with":"vs"])}
   return `<div class="pline"><span class="ptag">Pro</span> ${p.picks} picks · ${p.picks?proWR(p.wins,p.picks):"–"} win · ${p.bans} bans${rows.length?"<br>"+rows.map(([o,m,k])=>`${k} ${esc(nm(o))} ${proWR(m.wins,m.games,3)} (${m.games}g)`).join(" · "):""}</div>`}
-function refresh(){H=heroes();$("hl").innerHTML=[...H.values()].map(h=>`<option value="${esc(h.name)}">`).join("");renderWall();renderDetail();renderInput();renderDraft();renderIntel()}
+function refresh(){H=heroes();$("hl").innerHTML=[...H.values()].map(h=>`<option value="${esc(h.name)}">`).join("");renderWall();renderDetail();renderInput();renderDraft()}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
@@ -627,7 +613,7 @@ $("dq").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=e.targe
   const m=[...H.values()].filter(h=>!u.has(h.id)&&h.name.toLowerCase().includes(q)).sort((a,b)=>b.name.toLowerCase().startsWith(q)-a.name.toLowerCase().startsWith(q))[0];
   if(m){e.target.value="";place(m.id)}});
 let enT;$("enemy").addEventListener("input",e=>{clearTimeout(enT);enT=setTimeout(()=>{S.draft.enemy=e.target.value.slice(0,40);putDraft()},600)});
-$("iq").addEventListener("input",renderIntel);
+
 $("editor").addEventListener("focusout",()=>setTimeout(()=>{if(edHeld&&!$("editor").contains(document.activeElement))renderInput()},0));
 $("editor").addEventListener("input",e=>{if(e.target.id==="inNote")IN.note=e.target.value.slice(0,500)});
 $("editor").addEventListener("keydown",e=>{if(e.target.id==="inNote"&&e.key==="Enter"){e.preventDefault();e.target.blur();saveEntry()}});
@@ -716,7 +702,7 @@ $("v-history").addEventListener("click",e=>{const t=e.target.closest("button");i
   if(t.dataset.ht){HSEL.t=t.dataset.ht;HSEL.s=null;HSEL.g=null;renderHist();return}
   if(t.dataset.hs){HSEL.s=+t.dataset.hs;HSEL.g=null;history.replaceState(null,"","#history-"+t.dataset.hs);renderHist();if(innerWidth<900)$("hView").scrollIntoView({behavior:"smooth"});return}
   if(t.dataset.hg){HSEL.g=+t.dataset.hg;history.replaceState(null,"","#history-"+t.dataset.hg);renderHist();return}});
-function route(){const hs=location.hash.slice(1),hp=hs.startsWith("hero-")&&H.has(hs.slice(5));let v=hs.startsWith("history")?"history":["heroes","input","draft","intel"].includes(hs)?hs:"heroes";
+function route(){if(location.hash==="#intel"){location.replace("#draft");return}const hs=location.hash.slice(1),hp=hs.startsWith("hero-")&&H.has(hs.slice(5));let v=hs.startsWith("history")?"history":["heroes","input","draft"].includes(hs)?hs:"heroes";
   if(v==="history"){const gid=+hs.split("-")[1];if(gid)HSEL.g=gid;if(!HIST)loadHist();else renderHist()}
   const ns=hp?hs.slice(5):null;if(ns!==sel){ADD.k=null;openRole=null}sel=ns;renderDetail();renderWall();
   for(const s of document.querySelectorAll(".view"))s.classList.toggle("cur",s.id==="v-"+v);
@@ -755,7 +741,7 @@ async function startApi(base){BE=apiBackend(base);let last="";
   const err=()=>{clearTimeout(tm);sync("bad","Sync stopped. Reload to reconnect")};
   db.collection("heroes").onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=d.data();S.meta=m;refresh();ok(s.metadata)},err);
   db.collection("links").onSnapshot(s=>{const m={};for(const d of s.docs){const x=d.data();if(x&&typeof x.a==="string"&&typeof x.b==="string")m[d.id]=x}S.links=m;refresh();ok(s.metadata)},err);
-  db.doc("draft/live").onSnapshot(s=>{if(!dBusy)S.draft=normDraft(s.exists?s.data():null);renderDraft();renderIntel();ok(s.metadata)},err);
+  db.doc("draft/live").onSnapshot(s=>{if(!dBusy)S.draft=normDraft(s.exists?s.data():null);renderDraft();ok(s.metadata)},err);
 }catch(e){goLocal()}})();
 }
 </script>
