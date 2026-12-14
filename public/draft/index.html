@@ -650,7 +650,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.dataset.need){need=+t.dataset.need;renderDraft();return}
   if(t.dataset.src){setSrc(t.dataset.src);return}
   if(t.id==="undo"){const lg=S.draft.log||[],m=lg.pop();if(m){const[s,k]=m.split("-");S.draft[s][k].pop();REP=null;putDraft()}return}
-  if(t.id==="reset"){if(t.dataset.sure){const{enemy,side,first}=S.draft;S.draft={...emptyDraft(),enemy,side,first};REP=null;putDraft()}else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Reset"}},3000)}return}
+  if(t.id==="reset"){if(t.dataset.sure){delete t.dataset.sure;t.textContent="Reset";t.blur();$("dq").value="";const{enemy,side,first}=S.draft;S.draft={...emptyDraft(),enemy,side,first};REP=null;putDraft()}else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Reset"}},3000)}return}
   if(t.id==="addHero"){const n=($("iq2").value||"").trim();if(!n)return toast("Type the new hero's name in the search box first");
     const id=slug(n);if(!id)return;if(H.has(id))return toast(n+" already exists");putMeta(id,{custom:true,name:n.slice(0,40),attr:"uni",hidden:false});$("iq2").value="";choose(id);return}
 });
