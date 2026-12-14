@@ -117,8 +117,10 @@ export function Scoreboard({ game }: { game: Game }) {
         </div>
       </div>
 
-      <GameFacts game={game} />
-      <LeadGraph game={game} />
+      <div className="game-top">
+        <GameFacts game={game} />
+        <LeadGraph game={game} />
+      </div>
       {game.pb.length > 0 && (
         <div className="draft">
           <span className="draft__title">Draft</span>

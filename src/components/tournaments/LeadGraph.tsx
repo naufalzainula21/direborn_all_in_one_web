@@ -1,8 +1,6 @@
-import { useId, useState, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import type { Game } from '../../data/tournaments'
 
-const W = 640
-const H = 190
 const PAD = { l: 44, r: 10, t: 10, b: 22 }
 
 const k = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(Math.abs(n) >= 10000 ? 0 : 1)}k` : String(Math.round(n)))
@@ -12,6 +10,17 @@ export function LeadGraph({ game }: { game: Game }) {
   const [kind, setKind] = useState<'gold' | 'xp'>('gold')
   const [hover, setHover] = useState<number | null>(null)
   const clip = useId().replace(/:/g, '')
+  // Drawn at the real width, so labels stay 11 px on any screen; height is fixed.
+  const box = useRef<HTMLDivElement>(null)
+  const [W, setW] = useState(640)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const H = W >= 900 ? 280 : W >= 560 ? 220 : 180
   const data = (kind === 'gold' ? game.gl : game.xl) ?? []
   if (!game.gl?.length) return null
 
@@ -27,7 +36,8 @@ export function LeadGraph({ game }: { game: Game }) {
   const line = data.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')
   const area = `${line}L${x(n - 1).toFixed(1)},${zero}L${x(0)},${zero}Z`
   const ticks = [top, top / 2, 0, -top / 2, -top]
-  const mins = Array.from({ length: Math.floor((n - 1) / 10) + 1 }, (_, i) => i * 10)
+  const every = W >= 900 ? 5 : 10
+  const mins = Array.from({ length: Math.floor((n - 1) / every) + 1 }, (_, i) => i * every)
 
   const move = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -47,7 +57,7 @@ export function LeadGraph({ game }: { game: Game }) {
           <button type="button" aria-pressed={kind === 'xp'} className={kind === 'xp' ? 'is-on' : ''} onClick={() => setKind('xp')} disabled={!game.xl?.length}>XP</button>
         </div>
       </div>
-      <div className="lead__plot">
+      <div className="lead__plot" ref={box}>
         <svg viewBox={`0 0 ${W} ${H}`} className="lead__svg" role="img"
           aria-label={`${label} lead by minute. Final: ${data[n - 1] >= 0 ? 'Direborn' : game.opp} ahead by ${k(Math.abs(data[n - 1]))}.`}
           onPointerMove={move} onPointerLeave={() => setHover(null)}>

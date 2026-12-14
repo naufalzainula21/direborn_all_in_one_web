@@ -41,7 +41,7 @@ export function MatchDialog() {
   const dateLabel = s ? parseDay(s.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''
 
   return (
-    <dialog ref={ref} className="sheet sheet--wide" aria-labelledby="match-title" onClose={closeMatch} onCancel={closeMatch}>
+    <dialog ref={ref} className="sheet sheet--wide sheet--match" aria-labelledby="match-title" onClose={closeMatch} onCancel={closeMatch}>
       {s && (
         <div className="sheet__form">
           <header className="sheet__head">

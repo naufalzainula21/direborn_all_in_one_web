@@ -1827,3 +1827,18 @@ th.ttable__prize { text-align: right; }
 .lead__key { display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
 .lead__key.is-us { background: var(--red); }
 .lead__key.is-them { background: var(--neutral); }
+
+/* ---- Match popup: large on desktop monitors (team uses 24" / 1920 px) ---- */
+.sheet.sheet--match { width: min(1680px, calc(100vw - 64px)); max-height: calc(100dvh - 32px); }
+@media (min-width: 1200px) {
+  .sheet--match .sheet__head { padding: 20px 28px; }
+  .sheet--match .sheet__title { font-size: 22px; }
+  .sheet--match .sheet__body { padding: 24px 28px; }
+  .sheet--match .game-top { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 16px; align-items: start; margin: 12px 0 16px; }
+  .sheet--match .game-top .game-facts { grid-template-columns: 1fr 1fr; margin: 0; }
+  .sheet--match .game-top .lead { margin: 0; }
+  .sheet--match .sb { font-size: 14px; }
+}
+@media (max-width: 560px) {
+  .sheet.sheet--match { width: 100vw; max-height: 94dvh; }
+}
