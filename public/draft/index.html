@@ -234,6 +234,16 @@ form.add .full{grid-column:1/-1}
 .hord .pt{width:100%;box-shadow:0 0 0 2px var(--tc)}.hord .c.b .pt{filter:grayscale(1) brightness(.75)}
 .hord .c span{display:block;font-size:11px;color:var(--mut);margin-top:3px;white-space:nowrap}
 .hmeta a.chip{display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--p1)}
+.hpick{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
+.hdd{position:relative}
+.hdd__btn{display:flex;align-items:center;gap:10px;min-height:60px;min-width:260px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--p1);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.hdd__btn:hover,.hdd__btn[aria-expanded=true]{border-color:var(--us)}.hdd__btn:focus-visible{outline:2px solid var(--us);outline-offset:1px}
+.hdd__btn .hct span{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}.hdd__btn .hct b{font-size:15px}
+.hdd__btn .hlg{width:40px;height:40px}.hdd__meta{margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap}
+.hdd__car{flex:none;margin-left:auto;color:var(--mut);transition:transform .15s}.hdd__meta+.hdd__car{margin-left:0}.hdd__btn[aria-expanded=true] .hdd__car{transform:rotate(180deg)}
+.hdd__pop{position:absolute;z-index:30;top:calc(100% + 6px);left:0;width:min(920px,calc(100vw - 40px));max-height:min(70vh,620px);overflow-y:auto;padding:12px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--p1);box-shadow:0 24px 60px -18px #0006}
+.hdd__pop .hsec{margin-top:0}
+@media (max-width:600px){.hdd,.hdd__btn{width:100%;min-width:0}.hdd__pop{position:fixed;left:10px;right:10px;top:auto;bottom:10px;width:auto;max-height:75vh}.hdd__pop .hbox{display:grid;grid-template-columns:1fr;overflow:visible}.hdd__pop .hcard{flex:none}}
 .hsec{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:14px 0 6px}
 .hbox{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.hbox--t{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
 .hcard{display:flex;align-items:center;gap:10px;min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--p1);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -330,10 +340,12 @@ form.add .full{grid-column:1/-1}
   <section class="view" id="v-history">
     <h1>Draft <em>history</em></h1>
     <p class="sub">Official drafts from OpenDota: every Direborn game, plus every team in EPL S21. Pick a team, a tournament, then a match.</p>
-    <div class="hsec">Team</div>
-    <div class="hbox" id="hTeams" role="group" aria-label="Team"></div>
-    <div class="hsec">Tournament</div>
-    <div class="hbox hbox--t" id="hTours" role="group" aria-label="Tournament"></div>
+    <div class="hpick">
+      <div class="hdd"><button class="hdd__btn" id="hTeamBtn" aria-expanded="false" aria-controls="hTeamPop"></button>
+        <div class="hdd__pop" id="hTeamPop" hidden><div class="hsec">Pick a team</div><div class="hbox" id="hTeams" role="group" aria-label="Team"></div></div></div>
+      <div class="hdd"><button class="hdd__btn" id="hTourBtn" aria-expanded="false" aria-controls="hTourPop"></button>
+        <div class="hdd__pop" id="hTourPop" hidden><div class="hsec">Pick a tournament</div><div class="hbox hbox--t" id="hTours" role="group" aria-label="Tournament"></div></div></div>
+    </div>
     <div class="hlay">
       <div class="hside">
         <div class="panel hlist" id="hList"><span class="mut">Loading games…</span></div>
@@ -667,6 +679,10 @@ function renderHist(){if(!HIST)return;const tn=HSEL.team,D=teamData(tn);
   $("hTeams").innerHTML=HIST.teams.map(t=>{const d=teamData(t);return`<button class="hcard${tn===t?" on":""}" data-hteam="${esc(t)}" aria-pressed="${tn===t}">${hlogo(t)}<span class="hct"><b>${esc(t)}</b><span>${rec(d.S)} in series · ${d.S.reduce((a,s)=>a+s.games.length,0)} games</span></span></button>`}).join("");
   const span=S=>{if(!S.length)return"";const a=Math.min(...S.map(s=>s.t)),b=Math.max(...S.map(s=>s.games[s.games.length-1].t));return hday(a)===hday(b)?hday(a):`${hday(a)} – ${hday(b)}`};
   $("hTours").innerHTML=["all",...D.T].map(k=>{const S=D.S.filter(s=>k==="all"||s.lg===k);return`<button class="hcard ht${HSEL.t===k?" on":""}" data-ht="${esc(k)}" aria-pressed="${HSEL.t===k}"><span class="hct"><b>${esc(k==="all"?"All tournaments":HT[k]||k)}</b><span>${span(S)}</span><span>${rec(S)} in series · ${S.length} ${S.length===1?"match":"matches"}</span></span></button>`}).join("");
+  const caret='<svg class="hdd__car" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  $("hTeamBtn").innerHTML=`${hlogo(tn)}<span class="hct"><span>Team</span><b>${esc(tn)}</b></span>${caret}`;
+  const tl=HSEL.t==="all"?"All tournaments":HT[HSEL.t]||HSEL.t,ts=D.S.filter(s=>HSEL.t==="all"||s.lg===HSEL.t);
+  $("hTourBtn").innerHTML=`<span class="hct"><span>Tournament</span><b>${esc(tl)}</b></span><span class="hdd__meta">${rec(ts)} · ${ts.length} ${ts.length===1?"match":"matches"}</span>${caret}`;
   let html="",last=null;for(const s of list){if(HSEL.t==="all"&&s.lg!==last){html+=`<div class="hgrp">${esc(HT[s.lg]||s.lg)}</div>`;last=s.lg}
     html+=`<button class="hser${s.id===HSEL.s?" on":""}" data-hs="${s.id}"><span class="d">${hday(s.t)}</span><span class="o">vs ${esc(s.opp)}${s.live?'<span class="st">In progress</span>':s.games[0].st?`<span class="st">${esc(s.games[0].st)}</span>`:""}</span><span class="hsc ${s.live?"n":s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></button>`}
   $("hList").innerHTML=html||'<span class="mut">No games.</span>';
@@ -689,7 +705,13 @@ function renderHist(){if(!HIST)return;const tn=HSEL.team,D=teamData(tn);
     <div class="hteams">${team(true)}${team(false)}</div>
     <div class="hlbl" style="margin-top:16px">Draft order</div><div class="hord">${ord}</div>
     <p class="mut" style="margin:10px 0 0">Red = ${me}, blue = ${opp}. Grey = ban. Tap a hero to open its page.</p></div>`}
+/* Team / Tournament pop-outs: closed by default, open on press, close after a pick, outside click or Esc. */
+const hPop=(which)=>{for(const [b,p] of [["hTeamBtn","hTeamPop"],["hTourBtn","hTourPop"]]){const open=b===which&&$(p).hidden;$(p).hidden=!open;$(b).setAttribute("aria-expanded",open)}};
+$("hTeamBtn").addEventListener("click",()=>hPop("hTeamBtn"));$("hTourBtn").addEventListener("click",()=>hPop("hTourBtn"));
+document.addEventListener("click",e=>{if(!e.target.closest(".hdd"))hPop(null)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(!$("hTeamPop").hidden||!$("hTourPop").hidden)){const b=!$("hTeamPop").hidden?"hTeamBtn":"hTourBtn";hPop(null);$(b).focus()}});
 $("v-history").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.hteam||t.dataset.ht)setTimeout(()=>hPop(null));
   if(t.dataset.hteam){HSEL.team=t.dataset.hteam;HSEL.t="all";HSEL.s=null;HSEL.g=null;history.replaceState(null,"","#history");renderHist();return}
   if(t.dataset.ht){HSEL.t=t.dataset.ht;HSEL.s=null;HSEL.g=null;renderHist();return}
   if(t.dataset.hs){HSEL.s=+t.dataset.hs;HSEL.g=null;history.replaceState(null,"","#history-"+t.dataset.hs);renderHist();if(innerWidth<900)$("hView").scrollIntoView({behavior:"smooth"});return}
