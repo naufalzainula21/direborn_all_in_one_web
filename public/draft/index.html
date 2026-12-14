@@ -202,6 +202,37 @@ form.add .full{grid-column:1/-1}
 @media(max-width:720px){.sh{position:relative}.sb{top:0}.sh-in{padding:8px 16px}.sh-brand img{height:34px}.sh-brand small{display:none}.sh-act{margin-left:auto}.sh-ghost span{display:none}.sh-ghost{padding:0 12px}.sh-nav{order:3;width:100%;margin-left:0}.sh-nav a{flex:1;justify-content:center;padding:0 8px}.sb-in{display:flex;flex-wrap:wrap;padding:0 14px;gap:0}.sb-t{display:none}#dnav{flex:1 1 100%;order:2}#dnav a{flex:1;justify-content:center;padding:10px 6px}.sb-r{flex:1 1 100%;order:1;justify-content:space-between;padding-top:6px}}
 @media(max-width:600px){.types{grid-template-columns:repeat(2,minmax(0,1fr))}form.add{grid-template-columns:minmax(0,1fr)}.modes{grid-template-columns:repeat(2,minmax(0,1fr))}.picks{gap:4px}.sync span{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* draft history */
+.hlay{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start;margin-top:10px}
+.hside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--toph,118px) + 12px)}
+.hlist{padding:8px;max-height:calc(100vh - var(--toph,118px) - 260px);min-height:220px;overflow-y:auto}
+.hgrp{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:10px 8px 4px}
+.hser{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.hser:hover{background:var(--p2)}.hser.on{background:var(--p3);box-shadow:inset 3px 0 0 var(--us)}
+.hser .d{font-size:12px;color:var(--mut)}.hser .o{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hser .st{display:block;font-size:11px;color:var(--mut);font-weight:500}
+.hsc{font-weight:800;font-size:14px;padding:2px 8px;border-radius:6px}.hsc.w{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}.hsc.l{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.htop b{display:block;margin-bottom:6px}.htop .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.htop .it{width:62px;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:center}.htop .it .pt{width:62px}.htop .it span{display:block;font-size:11px;color:var(--mut);margin-top:2px}
+.hhd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.hhd h2{margin:0;font-size:24px;letter-spacing:-.01em}.hres{font-weight:800;font-size:26px}.hres.w{color:var(--ok)}.hres.l{color:var(--bad)}
+.hgames{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.hgames button.w{border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}.hgames button.l{border-color:color-mix(in srgb,var(--bad) 55%,var(--line))}
+.hmeta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.hmeta span{padding:5px 10px;border-radius:8px;background:var(--p2);border:1px solid var(--line);font-size:13px}
+.hteams{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hteam{border-top:3px solid var(--tc)}.hteam h3{margin:0 0 10px;font-size:16px;color:var(--tc)}
+.hpk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.hpk .c{padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-width:0}.hpk .pt{width:100%}
+.hpk .n{display:block;font-weight:700;font-size:13px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hpk .s{display:block;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbn{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}.hbn .c{padding:0;border:0;background:none;cursor:pointer;position:relative}
+.hbn .pt{width:100%;filter:grayscale(1) brightness(.75)}.hbn .c::after{content:"";position:absolute;left:8%;right:8%;top:45%;height:2px;background:#ff5a3ccc;transform:rotate(-20deg)}
+.hlbl{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:12px 0 6px}
+.hord{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px}
+.hord .c{padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:center;min-width:0}
+.hord .pt{width:100%;box-shadow:0 0 0 2px var(--tc)}.hord .c.b .pt{filter:grayscale(1) brightness(.75)}
+.hord .c span{display:block;font-size:11px;color:var(--mut);margin-top:3px;white-space:nowrap}
+.hmeta a.chip{display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--p1)}
+.hnone{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:8px;background:var(--p3);font-size:10px;color:var(--mut);text-align:center;padding:2px}
+@media (max-width:900px){.hlay{grid-template-columns:1fr}.hside{position:static}.hlist{max-height:300px}.hteams{grid-template-columns:1fr}.hord{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>
 <link rel="icon" href="/favicon.png">
 <script src="config.js"></script>
@@ -217,7 +248,7 @@ form.add .full{grid-column:1/-1}
 <div class="sb" id="sb">
   <div class="sb-in">
     <span class="sb-t">Draft Simulator</span>
-    <nav id="dnav" aria-label="Draft Simulator"><a href="#heroes" data-v="heroes">Heroes</a><a href="#input" data-v="input">Input</a><a href="#draft" data-v="draft">Draft</a><a href="#intel" data-v="intel">Intel</a></nav>
+    <nav id="dnav" aria-label="Draft Simulator"><a href="#heroes" data-v="heroes">Heroes</a><a href="#input" data-v="input">Input</a><a href="#draft" data-v="draft">Draft</a><a href="#intel" data-v="intel">Intel</a><a href="#history" data-v="history">History</a></nav>
     <div class="sb-r"><div class="srcsw" id="srcsw" role="group" aria-label="Data source"><button type="button" data-src="our">Our data</button><button type="button" data-src="pro" id="srcPro">Pro data</button></div><div class="sync" id="sync"><i></i><span>Connecting…</span></div><button class="tbtn" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button></div>
   </div>
 </div>
@@ -281,6 +312,18 @@ form.add .full{grid-column:1/-1}
     <div id="look"></div>
     <div class="intel"><div style="--tc:var(--us)"><h3 class="colh">Direborn</h3><div id="iUsL"></div></div>
       <div style="--tc:var(--them)"><h3 class="colh" id="iTh">Enemy</h3><div id="iThL"></div></div></div>
+  </section>
+  <section class="view" id="v-history">
+    <h1>Draft <em>history</em></h1>
+    <p class="sub">Every official Direborn game with its full draft, from OpenDota. Pick a tournament, then a match.</p>
+    <div class="tabs" id="hTours" role="group" aria-label="Tournament"></div>
+    <div class="hlay">
+      <div class="hside">
+        <div class="panel hlist" id="hList"><span class="mut">Loading games…</span></div>
+        <div class="panel" id="hTop"></div>
+      </div>
+      <div id="hView"></div>
+    </div>
   </section>
   <datalist id="hl"></datalist>
 </main>
@@ -568,7 +611,52 @@ function setMode(m,save){document.documentElement.dataset.mode=m;$("themeBtn").i
 $("iq2").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=e.target.value.trim().toLowerCase();if(!q)return;
   const m=[...H.values()].filter(h=>h.name.toLowerCase().includes(q)).sort((a,b)=>b.name.toLowerCase().startsWith(q)-a.name.toLowerCase().startsWith(q))[0];
   if(m){e.target.value="";choose(m.id)}});
-function route(){const hs=location.hash.slice(1),hp=hs.startsWith("hero-")&&H.has(hs.slice(5));let v=["heroes","input","draft","intel"].includes(hs)?hs:"heroes";
+/* ---- Draft history: every official game from /data/direborn-games.json ---- */
+const HT={"EPL S21":"EPL S21","EPL S20":"EPL S20","EPL S19":"EPL S19","DreamLeague Season 30 Qualifiers":"DreamLeague S30 qualifier","RES Unchained - A Blast Dota Slam IX Qualifier SEA":"BLAST Slam IX qualifier","RES Unchained - A Blast Dota Slam VIII Qualifier SEA":"BLAST Slam VIII qualifier","EPL World Series: Southeast Asia 2025-2026 Season":"EPL S16","The International 2026 - Regional Qualifier Southeast Asia":"TI 2026 qualifier","Road To EWC 2026 Regional Qualifiers":"EWC 2026 qualifier"};
+let HIST=null;const HSEL={t:"all",s:null,g:null};
+const hid=n=>{const a=PRO_ALIAS[n]||n,id=KEEP[a]||slug(a);return H.has(id)?id:null};
+const hpt=n=>{const id=hid(n);return id?pt(H.get(id)):`<span class="hnone">${esc(n)}</span>`};
+const hday=t=>new Date((t+7*3600)*1000).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
+const hdur=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+async function loadHist(){try{const r=await fetch("/data/direborn-games.json");if(!r.ok)throw 0;const G=(await r.json()).sort((a,b)=>a.t-b.t),S=[];
+  for(const g of G){const l=S[S.length-1];if(l&&l.lg===g.lg&&l.opp===g.opp&&g.t-l.games[l.games.length-1].t<4*3600)l.games.push(g);else S.push({lg:g.lg,opp:g.opp,games:[g]})}
+  for(const s of S){s.w=s.games.filter(g=>g.w).length;s.l=s.games.length-s.w;s.t=s.games[0].t;s.id=s.games[0].id}
+  S.reverse();const T=[];for(const s of S)if(!T.includes(s.lg))T.push(s.lg);HIST={S,T,G};
+  if(!HSEL.s&&S.length)HSEL.s=S[0].id;renderHist()}catch(e){$("hList").innerHTML='<span class="mut">Couldn\'t load the game history. Try again later.</span>'}}
+function hSeries(){return HIST.S.filter(s=>HSEL.t==="all"||s.lg===HSEL.t)}
+function renderHist(){if(!HIST)return;const list=hSeries();
+  if(HSEL.g){const s=HIST.S.find(x=>x.games.some(g=>g.id===HSEL.g));if(s){HSEL.s=s.id;if(HSEL.t!=="all"&&HSEL.t!==s.lg)HSEL.t=s.lg}}
+  if(!list.some(s=>s.id===HSEL.s)&&list.length){HSEL.s=list[0].id;HSEL.g=null}
+  const cnt=k=>HIST.S.filter(s=>k==="all"||s.lg===k).length;
+  $("hTours").innerHTML=["all",...HIST.T].map(k=>`<button class="chip${HSEL.t===k?" on":""}" data-ht="${esc(k)}" aria-pressed="${HSEL.t===k}">${esc(k==="all"?"All tournaments":HT[k]||k)} <span class="mut">${cnt(k)}</span></button>`).join("");
+  let html="",last=null;for(const s of list){if(HSEL.t==="all"&&s.lg!==last){html+=`<div class="hgrp">${esc(HT[s.lg]||s.lg)}</div>`;last=s.lg}
+    html+=`<button class="hser${s.id===HSEL.s?" on":""}" data-hs="${s.id}"><span class="d">${hday(s.t)}</span><span class="o">vs ${esc(s.opp)}${s.games[0].st?`<span class="st">${esc(s.games[0].st)}</span>`:""}</span><span class="hsc ${s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></button>`}
+  $("hList").innerHTML=html||'<span class="mut">No games.</span>';
+  // most picked / banned in this selection
+  const pick=new Map(),ban=new Map();for(const s of list)for(const g of s.games)for(const x of g.pb){const m=x.p&&x.us?pick:!x.p&&!x.us?ban:null;if(m)m.set(x.h,(m.get(x.h)||0)+1)}
+  const top=m=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,c])=>{const id=hid(n);return`<button class="it"${id?` data-gohero="${id}"`:""} title="${esc(n)}">${hpt(n)}<span>${c}×</span></button>`}).join("");
+  const games=list.reduce((a,s)=>a+s.games.length,0);
+  $("hTop").innerHTML=`<div class="htop"><b>Most picked by Direborn</b><div class="row">${top(pick)}</div><b>Most banned against Direborn</b><div class="row">${top(ban)}</div><span class="mut">${games} games in this selection.</span></div>`;
+  const s=HIST.S.find(x=>x.id===HSEL.s);if(!s){$("hView").innerHTML="";return}
+  const g=s.games.find(x=>x.id===HSEL.g)||s.games[0];HSEL.g=g.id;
+  const opp=esc(s.opp),fp=g.pb.find(x=>x.p),player=n=>{const p=g.us.find(x=>x.h===n)||g.them.find(x=>x.h===n);return p?`<span class="s">${esc(p.n)} · ${p.k}/${p.d}/${p.a}</span>`:""};
+  const team=(us)=>{const P=g.pb.filter(x=>x.us===us&&x.p),B=g.pb.filter(x=>x.us===us&&!x.p);const go=n=>{const id=hid(n);return id?` data-gohero="${id}"`:""};
+    return`<div class="panel hteam" style="--tc:var(--${us?"us":"them"})"><h3>${us?"Direborn":opp}${(g.side==="Radiant")===us?" · Radiant":" · Dire"}</h3>
+      <div class="hlbl">Picks</div><div class="hpk">${P.map(x=>`<button class="c"${go(x.h)} title="${x.o+1}. ${esc(x.h)}">${hpt(x.h)}<span class="n">${x.o+1}. ${esc(x.h)}</span>${player(x.h)}</button>`).join("")}</div>
+      <div class="hlbl">Bans</div><div class="hbn">${B.map(x=>`<button class="c"${go(x.h)} title="${x.o+1}. ban ${esc(x.h)}">${hpt(x.h)}</button>`).join("")}</div></div>`};
+  const ord=g.pb.map(x=>{const id=hid(x.h);return`<button class="c${x.p?"":" b"}" style="--tc:var(--${x.us?"us":"them"})"${id?` data-gohero="${id}"`:""} title="${x.o+1}. ${x.us?"Direborn":opp} ${x.p?"pick":"ban"}: ${esc(x.h)}">${hpt(x.h)}<span>${x.o+1} · ${x.p?"Pick":"Ban"}</span></button>`}).join("");
+  $("hView").innerHTML=`<div class="panel"><div class="hhd"><div><div class="mut">${esc(HT[s.lg]||s.lg)}${g.st?" · "+esc(g.st):""} · ${hday(s.t)}</div><h2>Direborn vs ${opp}</h2></div><span class="hres ${s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></div>
+    <div class="hgames" role="group" aria-label="Game">${s.games.map((x,i)=>`<button class="chip ${x.w?"w":"l"}${x.id===g.id?" on":""}" data-hg="${x.id}" aria-pressed="${x.id===g.id}">Game ${i+1} · ${x.w?"Win":"Loss"} · ${hdur(x.dur)}</button>`).join("")}</div>
+    <div class="hmeta"><span><b>${g.w?"Direborn won":esc(s.opp)+" won"}</b> ${g.ks[0]}–${g.ks[1]} kills</span><span>Direborn on ${g.side}</span><span>First pick: ${fp?(fp.us?"Direborn":opp):"–"}</span><span>First ban: ${g.pb[0]?(g.pb[0].us?"Direborn":opp):"–"}</span><a class="chip" href="https://www.opendota.com/matches/${g.id}" target="_blank" rel="noreferrer">OpenDota ↗</a></div>
+    <div class="hteams">${team(true)}${team(false)}</div>
+    <div class="hlbl" style="margin-top:16px">Draft order</div><div class="hord">${ord}</div>
+    <p class="mut" style="margin:10px 0 0">Red = Direborn, blue = ${opp}. Grey = ban. Tap a hero to open its page.</p></div>`}
+$("v-history").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.ht){HSEL.t=t.dataset.ht;HSEL.s=null;HSEL.g=null;renderHist();return}
+  if(t.dataset.hs){HSEL.s=+t.dataset.hs;HSEL.g=null;history.replaceState(null,"","#history-"+t.dataset.hs);renderHist();if(innerWidth<900)$("hView").scrollIntoView({behavior:"smooth"});return}
+  if(t.dataset.hg){HSEL.g=+t.dataset.hg;history.replaceState(null,"","#history-"+t.dataset.hg);renderHist();return}});
+function route(){const hs=location.hash.slice(1),hp=hs.startsWith("hero-")&&H.has(hs.slice(5));let v=hs.startsWith("history")?"history":["heroes","input","draft","intel"].includes(hs)?hs:"heroes";
+  if(v==="history"){const gid=+hs.split("-")[1];if(gid)HSEL.g=gid;if(!HIST)loadHist();else renderHist()}
   const ns=hp?hs.slice(5):null;if(ns!==sel){ADD.k=null;openRole=null}sel=ns;renderDetail();renderWall();
   for(const s of document.querySelectorAll(".view"))s.classList.toggle("cur",s.id==="v-"+v);
   for(const a of document.querySelectorAll("#dnav a"))a.classList.toggle("cur",a.dataset.v===v)}
