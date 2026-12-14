@@ -207,6 +207,10 @@ form.add .full{grid-column:1/-1}
 /* draft: Captains Mode board (hero wall by attribute, order column per side) */
 body:has(#v-draft.cur) main{max-width:1840px}
 .cmhead{text-align:center;margin:0 0 14px}
+.cmboards{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;margin-bottom:12px}
+#cmBoards button{min-width:104px;display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:4px 14px}
+#cmBoards button small{font-size:11px;font-weight:600;color:var(--mut)}#cmBoards button.on small{color:inherit;opacity:.8}
+.cmcopy{display:flex;gap:6px}.cmcopy .chip{min-height:30px;padding:2px 10px;font-size:12px}
 .cmtitle{font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;font-size:clamp(18px,1.7vw,24px);letter-spacing:.02em}
 .cmtitle .u{color:var(--us)}.cmtitle .t{color:var(--them)}.cmtitle .g{color:var(--gold)}
 .cmset{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;align-items:center;margin-top:10px}
@@ -375,6 +379,7 @@ body:has(#v-draft.cur) main{max-width:1840px}
 
   <section class="view" id="v-draft">
     <div class="cmhead">
+      <div class="cmboards"><div class="seg" id="cmBoards" role="group" aria-label="Draft board"></div><div class="cmcopy" id="cmCopy"></div></div>
       <div class="cmtitle" id="cmTitle" aria-live="polite"></div>
       <div class="cmset">
         <div class="cmg"><span>Direborn side</span><div class="seg" id="cmSide"></div></div>
@@ -427,7 +432,7 @@ const $=id=>document.getElementById(id);
 const emptyDraft=()=>({us:{picks:[],bans:[]},them:{picks:[],bans:[]},enemy:"",log:[],side:"",first:""});
 const arr=(x,n)=>Array.isArray(x)?x.filter(v=>typeof v==="string").slice(0,n):[];
 const normDraft=d=>d&&d.us&&d.them?{us:{picks:arr(d.us.picks,5),bans:arr(d.us.bans,7)},them:{picks:arr(d.them.picks,5),bans:arr(d.them.bans,7)},enemy:typeof d.enemy==="string"?d.enemy:"",log:arr(d.log,30),side:d.side==="radiant"||d.side==="dire"?d.side:"",first:d.first==="us"||d.first==="them"?d.first:""}:emptyDraft();
-let S={meta:{},links:{},draft:emptyDraft()},db=null,local=false,sel=null,mode="us-picks",need=0,sheetOk=false;
+let S={meta:{},links:{},draft:emptyDraft(),boards:{}},db=null,local=false,sel=null,mode="us-picks",need=0,sheetOk=false;
 document.documentElement.style.setProperty("--sheet",`url(${SHEET.url})`);
 {const im=new Image();im.onload=()=>{sheetOk=true;refresh()};im.src=SHEET.url}
 
@@ -458,7 +463,7 @@ let toastT;function toast(t){const e=$("toast");e.textContent=t;e.classList.add(
 function note(t){const n=$("nb");n.textContent=t;n.style.display=t?"block":"none"}
 function onWriteErr(e){if(e&&e.code==="invalid_argument")note("You can view this board but not edit it. Ask the owner to invite you as an Editor.");else toast("Could not save. Try again.")}
 function saveLocal(){try{localStorage.setItem("direborn",JSON.stringify(S))}catch(e){}}
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem("direborn")||"null");if(d){S.meta=d.meta||{};S.links=d.links||{};S.draft=normDraft(d.draft)}}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem("direborn")||"null");if(d){S.meta=d.meta||{};S.links=d.links||{};const b=d.boards||{};for(const n of BOARDS)S.boards[n]=normDraft(b[n]||(n===1?d.draft:null));S.draft=S.boards[BOARD]}}catch(e){}}
 /* Storage: one backend at a time. "db" inside Claude Artifacts, "api" on your own server (see server.js), else this browser only. */
 let BE=null;
 async function write(fn){if(local)return saveLocal();try{await fn()}catch(e){onWriteErr(e)}}
@@ -466,9 +471,10 @@ async function putMeta(id,patch){const cur={...(S.meta[id]||{}),...patch};S.meta
 async function putLink(lid,data){S.links[lid]=data;refresh();return write(()=>BE.link(lid,data))}
 async function delLink(lid){delete S.links[lid];refresh();return write(()=>BE.del(lid))}
 let dBusy=false,dDirty=false;
-async function putDraft(){renderDraft();if(local)return saveLocal();
+async function putDraft(){S.boards[BOARD]=S.draft;renderDraft();if(local)return saveLocal();
   if(dBusy){dDirty=true;return}dBusy=true;
-  try{do{dDirty=false;await BE.draft(JSON.parse(JSON.stringify(S.draft)))}while(dDirty)}catch(e){onWriteErr(e)}dBusy=false}
+  S.boards[BOARD]=S.draft;const b=BOARD;
+  try{do{dDirty=false;await BE.draft(JSON.parse(JSON.stringify(S.boards[b])),b)}while(dDirty)}catch(e){onWriteErr(e)}dBusy=false}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 /* ---------- heroes view ---------- */
@@ -550,6 +556,16 @@ function cmSteps(){const f=S.draft.first,c={};return Array.from({length:24},(_,i
 const cmReady=()=>!!(S.draft.side&&S.draft.first);
 const filled=st=>st.team&&!!S.draft[st.team][st.kind][st.idx];
 const cmNext=()=>cmReady()?cmSteps().find(st=>!filled(st))||null:null;
+/* Three draft boards, so two people (or two ideas) don't overwrite each other. Same link for everyone;
+   each browser remembers which board it is on. Board 1 is the old single board. */
+const BOARDS=[1,2,3];let BOARD=1;try{const v=+localStorage.getItem("direborn-board");if(BOARDS.includes(v))BOARD=v}catch(e){}
+for(const n of BOARDS)S.boards[n]=n===1?S.draft:emptyDraft();S.draft=S.boards[BOARD];
+const boardFill=d=>["us","them"].reduce((a,t)=>a+d[t].picks.length+d[t].bans.length,0);
+function setBoard(n){if(!BOARDS.includes(n)||n===BOARD)return;S.boards[BOARD]=S.draft;BOARD=n;S.draft=S.boards[n]||emptyDraft();REP=null;
+  try{localStorage.setItem("direborn-board",n)}catch(e){}$("dq").value="";renderDraft()}
+function boardsHTML(){return BOARDS.map(n=>{const d=n===BOARD?S.draft:S.boards[n]||emptyDraft(),f=boardFill(d);
+  return `<button class="${n===BOARD?"on":""}" data-board="${n}" aria-pressed="${n===BOARD}">Draft ${n}<small>${f?f+"/24":"empty"}</small></button>`}).join("")}
+function copyHTML(){return BOARDS.filter(n=>n!==BOARD).map(n=>`<button class="chip" data-copyto="${n}">Copy to Draft ${n}</button>`).join("")}
 let REP=null; /* a filled slot chosen for swapping: {team,kind,idx} */
 const teamName=t=>t==="us"?"Direborn":(S.draft.enemy||"Enemy");
 function place(id){if(!H.has(id))return;
@@ -587,6 +603,7 @@ const tags=h=>SRC==="pro"&&PRO?proPos(h.id).map(r=>`<span class="tag pp" title="
 const sgHTML=(l,emp,ban,off=0)=>l.length?l.map((x,i)=>`<button class="sg" data-h="${esc(x.h.id)}"><span class="rk">${i+1+off}</span>${pt(x.h)}<span><b>${esc(x.h.name)}</b> ${tags(x.h)}${whyHTML(x.why)}</span><span class="sc${ban?" bad":""}">${x.s>0?"+":""}${x.s}</span></button>`).join(""):`<p class="empty">${emp}</p>`;
 function renderDraft(){const d=S.draft;if(document.activeElement!==$("enemy"))$("enemy").value=d.enemy||"";
   if(REP&&!d[REP.team][REP.kind][REP.idx])REP=null;
+  $("cmBoards").innerHTML=boardsHTML();if(!$("cmCopy").querySelector("[data-sure]"))$("cmCopy").innerHTML=copyHTML();
   $("cmTitle").innerHTML=cmTitle();
   $("cmSide").innerHTML=[["radiant","Radiant"],["dire","Dire"]].map(([v,t])=>`<button class="${d.side===v?"on":""}" data-cmside="${v}" aria-pressed="${d.side===v}">${t}</button>`).join("");
   $("cmFirst").innerHTML=[["us","Direborn"],["them",d.enemy||"Enemy"]].map(([v,t])=>`<button class="${d.first===v?"on":""}" data-cmfirst="${v}" aria-pressed="${d.first===v}">${esc(t)}</button>`).join("");
@@ -739,6 +756,11 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.id==="hhide"){putMeta(IN.a,{hidden:true});IN.a=null;IN.box="a";refresh();return}
   if(t.dataset.ed){const L=S.links[t.dataset.ed],a=IN.a;if(!L)return;IN.edit=t.dataset.ed;IN.b=L.a===a?L.b:L.a;IN.k=L.type==="counter"?(L.a===a?"counters":"counteredBy"):L.type;IN.r=Math.min(3,Math.max(1,+L.rating||2));IN.note=L.note||"";renderInput();$("editor").scrollIntoView({behavior:"smooth",block:"start"});return}
   if(t.dataset.del){if(t.dataset.sure)delLink(t.dataset.del);else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Delete"}},3000)}return}
+  if(t.dataset.board){setBoard(+t.dataset.board);return}
+  if(t.dataset.copyto){const n=+t.dataset.copyto,tg=S.boards[n]||emptyDraft();
+    if(boardFill(tg)&&!t.dataset.sure){t.dataset.sure=1;t.textContent=`Replace Draft ${n}?`;setTimeout(()=>{if(t.isConnected&&t.dataset.sure){delete t.dataset.sure;$("cmCopy").innerHTML=copyHTML()}},3000);return}
+    S.boards[n]=JSON.parse(JSON.stringify(S.draft));$("cmCopy").innerHTML=copyHTML();renderDraft();toast(`Copied to Draft ${n}`);
+    if(local)saveLocal();else BE.draft(JSON.parse(JSON.stringify(S.boards[n])),n).catch(onWriteErr);return}
   if(t.dataset.cmside){S.draft.side=S.draft.side===t.dataset.cmside?"":t.dataset.cmside;putDraft();return}
   if(t.dataset.cmfirst){S.draft.first=S.draft.first===t.dataset.cmfirst?"":t.dataset.cmfirst;REP=null;putDraft();return}
   if(t.dataset.rep){const[tm,k,i]=t.dataset.rep.split("-"),same=REP&&REP.team===tm&&REP.kind===k&&REP.idx===+i;REP=same?null:{team:tm,kind:k,idx:+i};renderDraft();if(REP)$("dq").focus();return}
@@ -876,16 +898,16 @@ refresh();
 function sync(cls,t){const s=$("sync");s.className="sync "+cls;s.lastElementChild.textContent=t}
 function goLocal(msg){local=true;loadLocal();refresh();sync("bad","This browser only");if(msg!==false)note(msg||"Team sync is not set up here, so changes are saved in this browser only.")}
 function apiBackend(base){const u=p=>base.replace(/\/$/,"")+p,j=(m,p,b)=>fetch(u(p),{method:m,headers:{"Content-Type":"application/json"},body:b===undefined?undefined:JSON.stringify(b)}).then(r=>{if(!r.ok)throw{code:r.status===401||r.status===403?"invalid_argument":"unavailable"};return r.status===204?null:r.json()});
-  return{meta:(id,d)=>j("PUT","/heroes/"+encodeURIComponent(id),d),link:(id,d)=>j("PUT","/links/"+encodeURIComponent(id),d),del:id=>j("DELETE","/links/"+encodeURIComponent(id)),draft:d=>j("PUT","/draft",d),state:()=>j("GET","/state")}}
+  return{meta:(id,d)=>j("PUT","/heroes/"+encodeURIComponent(id),d),link:(id,d)=>j("PUT","/links/"+encodeURIComponent(id),d),del:id=>j("DELETE","/links/"+encodeURIComponent(id)),draft:(d,b)=>j("PUT",b>1?"/draft/"+b:"/draft",d),state:()=>j("GET","/state")}}
 async function startApi(base){BE=apiBackend(base);let last="";
   const pull=async()=>{try{const st=await BE.state(),k=JSON.stringify(st);sync("ok","Live with team");if(k===last)return;last=k;
-      S.meta=st.meta&&typeof st.meta==="object"?st.meta:{};const L={};for(const[i,x]of Object.entries(st.links||{}))if(x&&typeof x.a==="string"&&typeof x.b==="string")L[i]=x;S.links=L;if(!dBusy)S.draft=normDraft(st.draft);refresh()}
+      S.meta=st.meta&&typeof st.meta==="object"?st.meta:{};const L={};for(const[i,x]of Object.entries(st.links||{}))if(x&&typeof x.a==="string"&&typeof x.b==="string")L[i]=x;S.links=L;const ds=st.drafts||{};for(const n of BOARDS)if(!(dBusy&&n===BOARD))S.boards[n]=normDraft(n===1?st.draft:ds[n]);S.draft=S.boards[BOARD];refresh()}
     catch(e){sync("bad","Can't reach team server")}};
   await pull();setInterval(()=>{if(!document.hidden)pull()},(window.DIREBORN_CONFIG&&+DIREBORN_CONFIG.pollMs)||3000)}
 (async()=>{try{const cfg=window.DIREBORN_CONFIG||{};
   if(cfg.api)return startApi(cfg.api);
   if(!window.claude?.use)return goLocal(cfg.localNote);db=await claude.use("db");if(!db)return goLocal();
-  BE={meta:(id,d)=>db.collection("heroes").doc(id).set(d),link:(id,d)=>db.collection("links").doc(id).set(d),del:id=>db.collection("links").doc(id).delete(),draft:d=>db.doc("draft/live").set(d)};
+  BE={meta:(id,d)=>db.collection("heroes").doc(id).set(d),link:(id,d)=>db.collection("links").doc(id).set(d),del:id=>db.collection("links").doc(id).delete(),draft:(d,b)=>db.doc(b>1?"draft/live"+b:"draft/live").set(d)};
   const usr=await claude.use("user").catch(()=>null);
   if(usr?.can){try{if(await usr.can("data.write")===false)note("You can view this board but not edit it. Ask the owner to invite you as an Editor.")}catch(e){}}
   let fresh=0;const tm=setTimeout(()=>sync("bad","Can't reach team data yet"),10000);
@@ -893,7 +915,7 @@ async function startApi(base){BE=apiBackend(base);let last="";
   const err=()=>{clearTimeout(tm);sync("bad","Sync stopped. Reload to reconnect")};
   db.collection("heroes").onSnapshot(s=>{const m={};for(const d of s.docs)m[d.id]=d.data();S.meta=m;refresh();ok(s.metadata)},err);
   db.collection("links").onSnapshot(s=>{const m={};for(const d of s.docs){const x=d.data();if(x&&typeof x.a==="string"&&typeof x.b==="string")m[d.id]=x}S.links=m;refresh();ok(s.metadata)},err);
-  db.doc("draft/live").onSnapshot(s=>{if(!dBusy)S.draft=normDraft(s.exists?s.data():null);renderDraft();ok(s.metadata)},err);
+  db.doc("draft/live").onSnapshot(s=>{S.boards[1]=normDraft(s.exists?s.data():null);if(!dBusy&&BOARD===1)S.draft=S.boards[1];renderDraft();ok(s.metadata)},err);
 }catch(e){goLocal()}})();
 }
 </script>
