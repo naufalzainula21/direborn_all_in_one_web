@@ -211,6 +211,14 @@ body:has(#v-draft.cur) main{max-width:1840px}
 #cmBoards button{min-width:104px;display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:4px 14px}
 #cmBoards button small{font-size:11px;font-weight:600;color:var(--mut)}#cmBoards button.on small{color:inherit;opacity:.8}
 .cmcopy{display:flex;gap:6px}.cmcopy .chip{min-height:30px;padding:2px 10px;font-size:12px}
+.simbtn{min-height:34px;font-weight:800;color:var(--us);border-color:color-mix(in srgb,var(--us) 45%,transparent)}
+.simpanel{max-width:760px;margin:0 auto 14px;background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;text-align:left}
+.simpanel h3{margin:0 0 4px;font-family:"Chakra Petch",system-ui,sans-serif;font-size:18px}
+.simrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}.simrow>span{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;min-width:92px}
+.simteams{display:flex;flex-wrap:wrap;gap:6px}.simteams .chip small{color:var(--mut);font-weight:600;margin-left:4px}
+.simteams select{min-height:34px;font-size:13px;padding:4px 8px;border-radius:10px}
+.simpanel .primary{min-height:38px;padding:4px 18px;background:var(--us);border-color:var(--us);color:#fff;font-weight:800;border-radius:10px}
+#cmBoards button.sim{color:var(--them)}#cmBoards button.sim.on{background:var(--them);color:#fff}
 .cmtitle{font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;font-size:clamp(18px,1.7vw,24px);letter-spacing:.02em}
 .cmtitle .u{color:var(--us)}.cmtitle .t{color:var(--them)}.cmtitle .g{color:var(--gold)}
 .cmset{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;align-items:center;margin-top:10px}
@@ -379,7 +387,9 @@ body:has(#v-draft.cur) main{max-width:1840px}
 
   <section class="view" id="v-draft">
     <div class="cmhead">
-      <div class="cmboards"><div class="seg" id="cmBoards" role="group" aria-label="Draft board"></div><div class="cmcopy" id="cmCopy"></div></div>
+      <div class="cmboards"><div class="seg" id="cmBoards" role="group" aria-label="Draft board"></div><div class="cmcopy" id="cmCopy"></div>
+        <button class="chip simbtn" id="simOpen">Play vs AI</button></div>
+      <div class="simpanel" id="simPanel" hidden></div>
       <div class="cmtitle" id="cmTitle" aria-live="polite"></div>
       <div class="cmset">
         <div class="cmg"><span>Direborn side</span><div class="seg" id="cmSide"></div></div>
@@ -471,7 +481,7 @@ async function putMeta(id,patch){const cur={...(S.meta[id]||{}),...patch};S.meta
 async function putLink(lid,data){S.links[lid]=data;refresh();return write(()=>BE.link(lid,data))}
 async function delLink(lid){delete S.links[lid];refresh();return write(()=>BE.del(lid))}
 let dBusy=false,dDirty=false;
-async function putDraft(){S.boards[BOARD]=S.draft;renderDraft();if(local)return saveLocal();
+async function putDraft(){S.boards[BOARD]=S.draft;renderDraft();if(BOARD==="sim"){simTick();return}if(local)return saveLocal();
   if(dBusy){dDirty=true;return}dBusy=true;
   S.boards[BOARD]=S.draft;const b=BOARD;
   try{do{dDirty=false;await BE.draft(JSON.parse(JSON.stringify(S.boards[b])),b)}while(dDirty)}catch(e){onWriteErr(e)}dBusy=false}
@@ -561,14 +571,60 @@ const cmNext=()=>cmReady()?cmSteps().find(st=>!filled(st))||null:null;
 const BOARDS=[1,2,3];let BOARD=1;try{const v=+localStorage.getItem("direborn-board");if(BOARDS.includes(v))BOARD=v}catch(e){}
 for(const n of BOARDS)S.boards[n]=n===1?S.draft:emptyDraft();S.draft=S.boards[BOARD];
 const boardFill=d=>["us","them"].reduce((a,t)=>a+d[t].picks.length+d[t].bans.length,0);
-function setBoard(n){if(!BOARDS.includes(n)||n===BOARD)return;S.boards[BOARD]=S.draft;BOARD=n;S.draft=S.boards[n]||emptyDraft();REP=null;
-  try{localStorage.setItem("direborn-board",n)}catch(e){}$("dq").value="";renderDraft()}
+function setBoard(n){if(!(BOARDS.includes(n)||(n==="sim"&&S.boards.sim))||n===BOARD)return;S.boards[BOARD]=S.draft;BOARD=n;S.draft=S.boards[n]||emptyDraft();REP=null;
+  if(n!=="sim")try{localStorage.setItem("direborn-board",n)}catch(e){}$("dq").value="";renderDraft();simTick()}
 function boardsHTML(){return BOARDS.map(n=>{const d=n===BOARD?S.draft:S.boards[n]||emptyDraft(),f=boardFill(d);
-  return `<button class="${n===BOARD?"on":""}" data-board="${n}" aria-pressed="${n===BOARD}">Draft ${n}<small>${f?f+"/24":"empty"}</small></button>`}).join("")}
-function copyHTML(){return BOARDS.filter(n=>n!==BOARD).map(n=>`<button class="chip" data-copyto="${n}">Copy to Draft ${n}</button>`).join("")}
+  return `<button class="${n===BOARD?"on":""}" data-board="${n}" aria-pressed="${n===BOARD}">Draft ${n}<small>${f?f+"/24":"empty"}</small></button>`}).join("")
+  +(SIM&&S.boards.sim?`<button class="sim${BOARD==="sim"?" on":""}" data-board="sim" aria-pressed="${BOARD==="sim"}">vs ${esc(SIM.team.name)}<small>AI · ${boardFill(BOARD==="sim"?S.draft:S.boards.sim)}/24</small></button>`:"")}
+function copyHTML(){return BOARDS.filter(n=>n!==BOARD).map(n=>`<button class="chip" data-copyto="${n}">Copy to Draft ${n}</button>`).join("")+(BOARD==="sim"?'<button class="chip" id="simEnd">End simulation</button>':"")}
+/* ---------- Play vs AI: a private board (not saved, not shared) where a Tier 1 team drafts against Direborn ----------
+   The AI drafts from that team's real habits in the Tier 1 7.42 games (what it picks and bans, early and late),
+   plus the chosen Pro data: heroes good with its own picks, heroes good against Direborn's picks, and open positions. */
+let TEAMS=null,SIM=null;
+const didOf=n=>{n=PRO_ALIAS[n]||n;return KEEP[n]||slug(n)};
+async function loadTeams(){if(TEAMS)return TEAMS;const u=(window.DIREBORN_CONFIG||{}).teams;if(!u)return null;
+  try{const r=await fetch(u);if(!r.ok)return null;const D=await r.json(),hn=D.heroes||{},m=o=>{const x=new Map();for(const[k,v]of Object.entries(o||{})){const id=hn[k]&&didOf(hn[k]);if(id)x.set(id,v)}return x};
+    TEAMS={label:D.label,list:Object.entries(D.teams).map(([name,t])=>({name,games:t.games,wins:t.wins,picks:m(t.picks),bans:m(t.bans),earlyBans:m(t.earlyBans),earlyPicks:m(t.earlyPicks),pos:m(t.pos)}))};return TEAMS}catch(e){return null}}
+const SIM_FAV=["Team Liquid","Team Yandex"];
+let simForm={team:"Team Liquid",side:"radiant",first:"random"};
+async function openSim(){const P=$("simPanel");if(!P.hidden){P.hidden=true;return}P.hidden=false;P.innerHTML='<p class="empty">Loading teams…</p>';
+  const T=await loadTeams();if(!T){P.innerHTML='<p class="empty">Team data could not be loaded.</p>';return}renderSimForm()}
+function renderSimForm(){const T=TEAMS,P=$("simPanel"),fav=T.list.filter(t=>SIM_FAV.includes(t.name)),rest=T.list.filter(t=>!SIM_FAV.includes(t.name)),f=simForm,
+    seg=(k,opts)=>`<div class="seg">${opts.map(([v,t])=>`<button class="${f[k]===v?"on":""}" data-simf="${k}" data-v="${v}">${esc(t)}</button>`).join("")}</div>`;
+  P.innerHTML=`<h3>Play vs AI</h3><div class="kbd">The AI drafts like the real team did in ${esc(T.label)}. Runs on its own board, only on this screen; the team drafts are not touched.</div>
+  <div class="simrow"><span>Opponent</span><div class="simteams">${fav.map(t=>`<button class="chip${f.team===t.name?" on":""}" data-simf="team" data-v="${esc(t.name)}">${esc(t.name)}<small>${t.games} games</small></button>`).join("")}
+    <select id="simOther" aria-label="Other Tier 1 team"><option value="">Other team…</option>${rest.map(t=>`<option${f.team===t.name?" selected":""}>${esc(t.name)}</option>`).join("")}</select></div></div>
+  <div class="simrow"><span>Direborn side</span>${seg("side",[["radiant","Radiant"],["dire","Dire"],["random","Random"]])}</div>
+  <div class="simrow"><span>First pick</span>${seg("first",[["us","Direborn"],["them",f.team],["random","Coin flip"]])}</div>
+  <div class="simrow"><span></span><button class="primary" id="simStart">Start draft vs ${esc(f.team)}</button><button class="chip" id="simCancel">Cancel</button></div>`}
+function startSim(){const T=TEAMS,tp=T&&T.list.find(t=>t.name===simForm.team);if(!tp)return;const coin=a=>a[Math.random()<.5?0:1];
+  if(SIM&&SIM.timer)clearTimeout(SIM.timer);
+  SIM={team:tp,timer:null};const side=simForm.side==="random"?coin(["radiant","dire"]):simForm.side,first=simForm.first==="random"?coin(["us","them"]):simForm.first;
+  if(BOARD!=="sim")S.boards[BOARD]=S.draft;S.boards.sim={...emptyDraft(),enemy:tp.name,side,first};BOARD="sim";S.draft=S.boards.sim;REP=null;$("dq").value="";
+  $("simPanel").hidden=true;renderDraft();toast(`Draft vs ${tp.name}: Direborn ${side==="radiant"?"Radiant":"Dire"}, ${first==="us"?"Direborn":tp.name} has first pick`);simTick()}
+function endSim(){if(SIM&&SIM.timer)clearTimeout(SIM.timer);SIM=null;delete S.boards.sim;if(BOARD==="sim"){BOARD=1;S.draft=S.boards[1]}renderDraft()}
+function simTick(){if(BOARD!=="sim"||!SIM||SIM.timer||REP)return;const st=cmNext();if(!st||st.team!=="them")return;
+  SIM.timer=setTimeout(()=>{SIM.timer=null;if(BOARD!=="sim"||!SIM)return;const s2=cmNext();if(!s2||s2.team!=="them")return;
+    const id=aiChoose(s2);if(!id)return;S.draft.them[s2.kind].push(id);S.draft.log=[...(S.draft.log||[]),"them-"+s2.kind];putDraft()},900+Math.random()*700)}
+/* positions a hero can play: this team's own games first (25%+ of them), else the chosen Pro data */
+function aiPos(tp,id){const c=tp.pos.get(id);if(c){const t=Object.values(c).reduce((a,b)=>a+b,0),r=Object.entries(c).filter(([,v])=>v>=t*.25).map(([k])=>+k);if(r.length)return r}return proPos(id)}
+function openPos(tp,ids){const open=new Set([1,2,3,4,5]),ps=ids.map(id=>aiPos(tp,id)).sort((a,b)=>a.length-b.length);for(const p of ps){const f=p.find(x=>open.has(x));if(f)open.delete(f)}return open}
+function aiChoose(st){const tp=SIM.team,g=tp.games,u=used(),us=S.draft.us.picks,mine=S.draft.them.picks,pick=st.kind==="picks",
+    rate=(m,id)=>(m.get(id)||0)/g,rec=(m,k)=>{const x=m&&m.get(k);return x&&x.games>=2?(x.wins/x.games-.5)*100*Math.min(x.games,6)/6:0},
+    open=pick?openPos(tp,mine):null,ranked=[];
+  for(const id of H.keys()){if(u.has(id))continue;let s=0;const p=PRO&&PRO.byDid.get(id);
+    if(pick){s+=120*rate(tp.picks,id)+(mine.length<2?60*rate(tp.earlyPicks,id):0);
+      if(PRO){for(const e of mine)s+=.6*rec(PRO.pair,id+"|"+e);for(const e of us)s+=.6*rec(PRO.vs,id+"|"+e);if(p&&p.picks>=5)s+=20*(p.wins/p.picks-.5)}
+      const ps=aiPos(tp,id);if(!ps.length)s-=40;else if(!ps.some(x=>open.has(x)))s-=200}
+    else{s+=100*rate(tp.bans,id)+(st.n<=7?60*rate(tp.earlyBans,id):0);
+      if(PRO){for(const e of us)s+=.6*rec(PRO.pair,id+"|"+e);for(const e of mine)s+=.6*rec(PRO.vs,id+"|"+e);if(p)s+=15*(p.picks+p.bans)/PRO.games}}
+    ranked.push([id,s])}
+  ranked.sort((a,b)=>b[1]-a[1]);const top=ranked.slice(0,4),w=top.map(([,s])=>Math.exp((s-top[0][1])/12)),sum=w.reduce((a,b)=>a+b,0);
+  let r=Math.random()*sum;for(let i=0;i<top.length;i++){r-=w[i];if(r<=0)return top[i][0]}return top[0]&&top[0][0]}
 let REP=null; /* a filled slot chosen for swapping: {team,kind,idx} */
 const teamName=t=>t==="us"?"Direborn":(S.draft.enemy||"Enemy");
 function place(id){if(!H.has(id))return;
+  if(BOARD==="sim"&&!REP){const st=cmNext();if(st&&st.team==="them")return toast(`${SIM?SIM.team.name:"The AI"} is drafting…`)}
   if(REP){const a=S.draft[REP.team][REP.kind];if(a[REP.idx]===id){REP=null;renderDraft();return}if(used().has(id))return toast(nm(id)+" is already in the draft");a[REP.idx]=id;REP=null;putDraft();return}
   if(!cmReady())return toast("Set Direborn's side and who has first pick first");
   if(used().has(id))return toast(nm(id)+" is already in the draft");
@@ -583,7 +639,8 @@ function cmColHTML(side){const d=S.draft,ready=cmReady(),nx=cmNext(),
       :`<span class="cms ${k}${ready&&nx&&nx.n===st.n?" nx":""}" aria-label="Step ${st.n}, ${st.kind==="picks"?"pick":"ban"}"><span class="num">${st.n}</span></span>`}).join("")}</div>`}
 function cmTitle(){const d=S.draft;if(!cmReady())return "Waiting for side and pick to be set…<div class=\"mut\" style=\"font-family:Inter,sans-serif;font-size:13px;font-weight:600;margin-top:2px\">Choose Direborn's side and who has first pick below</div>";
   if(REP){const id=d[REP.team][REP.kind][REP.idx];return `<span class="g">Swapping ${esc(nm(id))}</span>: choose a hero, or Esc to cancel`}
-  const st=cmNext();if(!st)return "Draft complete";
+  const st=cmNext();if(!st)return BOARD==="sim"?`Draft vs ${esc(SIM?SIM.team.name:"AI")} complete · check the Tier 1 tab`:"Draft complete";
+  if(BOARD==="sim"&&st.team==="them")return `Step ${st.n} of 24 · <span class="t">${esc(teamName("them"))} is choosing a ${st.kind==="picks"?"pick":"ban"}…</span>`;
   return `Step ${st.n} of 24 · <span class="${st.team==="us"?"u":"t"}">${esc(teamName(st.team))} ${st.kind==="picks"?"pick":"ban"}</span>`}
 function score(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B=[];
   for(const h of H.values()){if(u.has(h.id))continue;let s=0,b=0;const why=[],bwhy=[];
@@ -756,7 +813,12 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.id==="hhide"){putMeta(IN.a,{hidden:true});IN.a=null;IN.box="a";refresh();return}
   if(t.dataset.ed){const L=S.links[t.dataset.ed],a=IN.a;if(!L)return;IN.edit=t.dataset.ed;IN.b=L.a===a?L.b:L.a;IN.k=L.type==="counter"?(L.a===a?"counters":"counteredBy"):L.type;IN.r=Math.min(3,Math.max(1,+L.rating||2));IN.note=L.note||"";renderInput();$("editor").scrollIntoView({behavior:"smooth",block:"start"});return}
   if(t.dataset.del){if(t.dataset.sure)delLink(t.dataset.del);else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Delete"}},3000)}return}
-  if(t.dataset.board){setBoard(+t.dataset.board);return}
+  if(t.dataset.board){setBoard(t.dataset.board==="sim"?"sim":+t.dataset.board);return}
+  if(t.id==="simOpen"){openSim();return}
+  if(t.id==="simCancel"){$("simPanel").hidden=true;return}
+  if(t.id==="simStart"){startSim();return}
+  if(t.id==="simEnd"){endSim();return}
+  if(t.dataset.simf){simForm[t.dataset.simf]=t.dataset.v;renderSimForm();return}
   if(t.dataset.copyto){const n=+t.dataset.copyto,tg=S.boards[n]||emptyDraft();
     if(boardFill(tg)&&!t.dataset.sure){t.dataset.sure=1;t.textContent=`Replace Draft ${n}?`;setTimeout(()=>{if(t.isConnected&&t.dataset.sure){delete t.dataset.sure;$("cmCopy").innerHTML=copyHTML()}},3000);return}
     S.boards[n]=JSON.parse(JSON.stringify(S.draft));$("cmCopy").innerHTML=copyHTML();renderDraft();toast(`Copied to Draft ${n}`);
@@ -767,11 +829,14 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.dataset.need){need=+t.dataset.need;renderDraft();return}
   if(t.dataset.tiptab){TIPTAB=t.dataset.tiptab;try{localStorage.setItem("direborn-tiptab",TIPTAB)}catch(e){}$("tips").scrollTop=0;renderTips();return}
   if(t.dataset.src){setSrc(t.dataset.src);return}
-  if(t.id==="undo"){const lg=S.draft.log||[],m=lg.pop();if(m){const[s,k]=m.split("-");S.draft[s][k].pop();REP=null;putDraft()}return}
+  if(t.id==="undo"){const lg=S.draft.log||[];if(BOARD==="sim"){if(SIM&&SIM.timer){clearTimeout(SIM.timer);SIM.timer=null}
+      let m;while((m=lg.pop())){const[s,k]=m.split("-");S.draft[s][k].pop();if(s==="us")break}REP=null;putDraft();return}
+    const m=lg.pop();if(m){const[s,k]=m.split("-");S.draft[s][k].pop();REP=null;putDraft()}return}
   if(t.id==="reset"){if(t.dataset.sure){delete t.dataset.sure;t.textContent="Reset";t.blur();$("dq").value="";const{enemy,side,first}=S.draft;S.draft={...emptyDraft(),enemy,side,first};REP=null;putDraft()}else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Reset"}},3000)}return}
   if(t.id==="addHero"){const n=($("iq2").value||"").trim();if(!n)return toast("Type the new hero's name in the search box first");
     const id=slug(n);if(!id)return;if(H.has(id))return toast(n+" already exists");putMeta(id,{custom:true,name:n.slice(0,40),attr:"uni",hidden:false});$("iq2").value="";choose(id);return}
 });
+document.addEventListener("change",e=>{if(e.target.id==="simOther"&&e.target.value){simForm.team=e.target.value;renderSimForm()}});
 document.addEventListener("change",e=>{if(e.target.id==="proSel"||e.target.dataset.prosel!==undefined){PROI=+e.target.value;try{localStorage.setItem("direborn-pro",PROI)}catch(x){}PRO=PROC[PROI]||null;refresh();loadPro();return}});
 document.addEventListener("change",e=>{if(e.target.id==="hnote"&&IN.a)putMeta(IN.a,{note:e.target.value.slice(0,2000)});if(e.target.id==="hattr"&&IN.a)putMeta(IN.a,{attr:e.target.value})});
 for(const id of["q","fa","fr"])$(id).addEventListener("input",renderWall);

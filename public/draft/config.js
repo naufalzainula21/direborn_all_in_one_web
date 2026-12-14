@@ -8,6 +8,8 @@ window.DIREBORN_CONFIG = {
   // a dropdown next to the switch picks another. Built by scripts/stats/*.py from OpenDota.
   // Whole leagues (every team's games) for the History tab's team buttons. Built by scripts/results/build_league.py.
   leagues: [{ url: "/data/leagues/epl-s21.json" }],
+  // Draft habits of every Tier 1 team, for "Play vs AI" (built by scripts/stats/build_teams.py).
+  teams: "/data/stats/teams-7-42.json",
   pro: [
     { url: "/data/stats/patch-7-42.json", label: "Patch 7.42: Tier 1 (DreamLeague S30 + BLAST SLAM IX)", short: "Tier 1 7.42" },
     { url: "/data/stats/dreamleague-s30.json", label: "DreamLeague Season 30", short: "DreamLeague S30" },
