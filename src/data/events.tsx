@@ -55,6 +55,9 @@ interface EventsState {
 export interface AddPreset { tournament: string; tournamentId: string }
 interface AddDialogState { open: boolean; date?: string; type?: EventType; editing?: CalendarEvent; preset?: AddPreset }
 
+/** Team name without "Team", "Esports", "Gaming" etc., for matching names from different sources. */
+const teamKey = (n: string) => n.toLowerCase().replace(/\b(team|esports?|gaming)\b/g, '').replace(/[^a-z0-9]/g, '')
+
 /** Matches and team events are public unless marked otherwise; scrims and practice aren't. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const visibilityOf = (e: CalendarEvent) =>
@@ -110,11 +113,17 @@ export function EventsProvider({ children }: { children: ReactNode }) {
 
   const series = useMemo(() => buildOfficialSeries(games), [games])
   const official = useMemo(() => officialEvents(series), [series])
-  const allEvents = useMemo(() => (admin ? sortEvents([...teamEvents, ...official]) : []), [admin, teamEvents, official])
+  // A match typed into the schedule (e.g. EPL S21) is replaced by the same series
+  // from the game data once it's played, so it doesn't show twice.
+  const ownEvents = useMemo(() => {
+    const played = new Set(series.map((s) => `${s.date}|${teamKey(s.opp)}`))
+    return teamEvents.filter((e) => !(e.type === 'tournament' && e.opponent && played.has(`${e.date}|${teamKey(e.opponent)}`)))
+  }, [teamEvents, series])
+  const allEvents = useMemo(() => (admin ? sortEvents([...ownEvents, ...official]) : []), [admin, ownEvents, official])
   // Visitor pages show public events only, even when the admin is signed in.
   const events = useMemo(
-    () => sortEvents([...teamEvents.filter((e) => visibilityOf(e) === 'public'), ...official]),
-    [teamEvents, official],
+    () => sortEvents([...ownEvents.filter((e) => visibilityOf(e) === 'public'), ...official]),
+    [ownEvents, official],
   )
 
   const reload = useCallback(async () => {

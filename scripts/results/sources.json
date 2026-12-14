@@ -1,0 +1,30 @@
+{
+  "_about": "Which official games go into public/data/direborn-games.json. Run: python3 scripts/results/build_games.py",
+  "team_id": 10150434,
+  "team_names": ["DIREBORN", "Direborn", "Direborn Esports"],
+  "players": {
+    "874735136": "pota2",
+    "153727297": "dbta2",
+    "292829433": "wota2",
+    "290354460": "dixon",
+    "389033587": "Straight Edge",
+    "155447692": "dalul",
+    "345803031": "PlayHard-",
+    "148869204": "Picora"
+  },
+  "_tournaments": "key = the tournament key used by the site (src/data/tournaments.ts). A game belongs to the first entry whose league id and date range (WIB) match. stages: [first day, label] pairs, the last one that has started applies.",
+  "tournaments": [
+    { "key": "EPL S21", "leagues": [20277, 18865], "from": "2026-12-07", "to": "2026-12-31",
+      "stages": [["2026-12-07", "Group stage · round robin"], ["2026-12-24", "Playoffs"]] },
+    { "key": "EPL S20", "leagues": [20277, 18865], "from": "2026-11-12", "to": "2026-11-30",
+      "stages": [["2026-11-12", "Group stage · round robin"], ["2026-11-26", "Playoffs"], ["2026-11-28", "Grand final"]] },
+    { "key": "EPL S19", "leagues": [20277, 18865], "from": "2026-10-19", "to": "2026-11-08",
+      "stages": [["2026-10-19", "Group stage · round robin"], ["2026-11-03", "Playoffs · upper bracket semifinal"], ["2026-11-04", "Playoffs · upper bracket final"], ["2026-11-06", "Grand final"]] },
+    { "key": "DreamLeague Season 30 Qualifiers", "leagues": [], "from": "2026-10-01", "to": "2026-10-31" },
+    { "key": "RES Unchained - A Blast Dota Slam IX Qualifier SEA", "leagues": [], "from": "2026-09-01", "to": "2026-09-30" },
+    { "key": "RES Unchained - A Blast Dota Slam VIII Qualifier SEA", "leagues": [], "from": "2026-08-01", "to": "2026-08-31" },
+    { "key": "EPL World Series: Southeast Asia 2025-2026 Season", "leagues": [18865], "from": "2026-06-01", "to": "2026-06-30" },
+    { "key": "The International 2026 - Regional Qualifier Southeast Asia", "leagues": [], "from": "2026-06-01", "to": "2026-06-30" },
+    { "key": "Road To EWC 2026 Regional Qualifiers", "leagues": [], "from": "2026-06-01", "to": "2026-06-30" }
+  ]
+}

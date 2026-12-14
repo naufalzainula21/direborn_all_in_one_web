@@ -1,4 +1,5 @@
 import type { Game, PlayerLine } from '../../data/tournaments'
+import { LeadGraph } from './LeadGraph'
 import { compact, dotabuffMatch, duration, gameClock, gameDate, heroImg, itemImg, opendotaMatch } from '../../data/tournaments'
 
 function HeroCell({ p }: { p: PlayerLine }) {
@@ -66,6 +67,32 @@ function TeamTable({ team, side, players, us }: { team: string; side: string; pl
   )
 }
 
+function GameFacts({ game }: { game: Game }) {
+  const o = game.obj ?? []
+  const count = (kind: string, us: boolean) => o.filter((x) => x.k === kind && x.us === us).length
+  const lead = game.gl ?? []
+  const best = lead.length ? Math.max(...lead) : 0
+  const worst = lead.length ? Math.min(...lead) : 0
+  const facts: [string, string][] = [
+    ...(game.fb != null ? [['First blood', duration(game.fb)] as [string, string]] : []),
+    ...(o.length ? [
+      ['Towers', `${count('tower', true)} – ${count('tower', false)}`] as [string, string],
+      ['Barracks', `${count('barracks', true)} – ${count('barracks', false)}`] as [string, string],
+      ['Roshan', `${count('roshan', true)} – ${count('roshan', false)}`] as [string, string],
+    ] : []),
+    ...(lead.length ? [
+      ['Direborn max lead', best > 0 ? compact(best) : '–'] as [string, string],
+      ['Opponent max lead', worst < 0 ? compact(-worst) : '–'] as [string, string],
+    ] : []),
+  ]
+  if (!facts.length) return null
+  return (
+    <dl className="game-facts">
+      {facts.map(([k, v]) => <div key={k} className="game-facts__item"><dt>{k}</dt><dd>{v}</dd></div>)}
+    </dl>
+  )
+}
+
 export function Scoreboard({ game }: { game: Game }) {
   const other = game.side === 'Radiant' ? 'Dire' : 'Radiant'
   return (
@@ -90,9 +117,8 @@ export function Scoreboard({ game }: { game: Game }) {
         </div>
       </div>
 
-      <TeamTable team="Direborn" side={game.side} players={game.us} us />
-      <TeamTable team={game.opp} side={other} players={game.them} us={false} />
-
+      <GameFacts game={game} />
+      <LeadGraph game={game} />
       {game.pb.length > 0 && (
         <div className="draft">
           <span className="draft__title">Draft</span>
@@ -106,9 +132,12 @@ export function Scoreboard({ game }: { game: Game }) {
               </li>
             ))}
           </ol>
-          <span className="muted small">Red = Direborn, grey = {game.opp}. Faded = ban.</span>
+          <span className="muted small">Red = Direborn, grey = {game.opp}. Faded = ban. Towers, barracks and Roshan are Direborn – {game.opp}.</span>
         </div>
       )}
+      <TeamTable team="Direborn" side={game.side} players={game.us} us />
+      <TeamTable team={game.opp} side={other} players={game.them} us={false} />
+
     </div>
   )
 }

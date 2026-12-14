@@ -1772,3 +1772,58 @@ th.ttable__prize { text-align: right; }
   .mrow__side--r { align-items: flex-start; }
 }
 .hrow--nowrap { flex-wrap: nowrap; }
+
+/* ---- Results: tournament picker ---- */
+.tour-pick { margin: 0 0 20px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.tour-pick__title { margin: 0 0 12px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tour-pick__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.tour-pick__btn { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-height: 72px; padding: 11px 13px; text-align: left;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); color: inherit; font: inherit; cursor: pointer; }
+.tour-pick__btn:hover { border-color: var(--red); }
+.tour-pick__btn:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.tour-pick__btn.is-active { border: 2px solid var(--red); padding: 10px 12px; background: var(--loss-bg); }
+.tour-pick__btn.is-empty .tour-pick__name { color: var(--muted); }
+.tour-pick__name { font-weight: 700; font-size: 14px; line-height: 1.25; }
+.tour-pick__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-pick__meta .badge { flex: none; }
+@media (max-width: 560px) {
+  .tour-pick { padding: 12px; }
+  .tour-pick__grid { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 2px 12px 6px; scrollbar-width: thin; }
+  .tour-pick__btn { flex: 0 0 190px; scroll-snap-align: start; min-height: 64px; padding: 9px 10px; }
+  .tour-pick__btn.is-active { padding: 8px 9px; }
+  .tour-pick__name { font-size: 13px; }
+  .tour-pick__meta { flex-direction: column; align-items: flex-start; gap: 4px; }
+}
+
+/* ---- Game facts + gold/XP lead graph ---- */
+.game-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; margin: 12px 0; }
+.game-facts__item { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.game-facts dt { font-size: 11px; font-weight: 600; color: var(--muted); }
+.game-facts dd { margin: 2px 0 0; font-weight: 700; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+.lead { margin: 12px 0 16px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.lead__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.lead__title { font-weight: 700; font-size: 14px; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); }
+.seg button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.seg button.is-on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+.seg button:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.lead__plot { position: relative; }
+.lead__svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.lead__grid { stroke: var(--divider); stroke-width: 1; }
+.lead__zero { stroke: var(--faint); stroke-width: 1; }
+.lead__tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lead__area--us { fill: var(--red); opacity: .14; }
+.lead__area--them { fill: var(--other-dot); opacity: .18; }
+.lead__line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.lead__line--us { stroke: var(--red); }
+.lead__line--them { stroke: var(--neutral); }
+.lead__cross { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; }
+.lead__dot { stroke: var(--surface); stroke-width: 2; }
+.lead__dot.is-us { fill: var(--red); }
+.lead__dot.is-them { fill: var(--neutral); }
+.lead__tip { position: absolute; top: 0; transform: translateX(-50%); padding: 4px 8px; border-radius: 6px; background: var(--text); color: #fff;
+  font-size: 12px; white-space: nowrap; pointer-events: none; }
+.lead__legend { display: flex; gap: 16px; margin-top: 4px; color: var(--muted); }
+.lead__key { display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+.lead__key.is-us { background: var(--red); }
+.lead__key.is-them { background: var(--neutral); }

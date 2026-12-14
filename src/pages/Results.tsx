@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { BackHome } from '../components/BackHome'
 import { useEvents } from '../data/events'
 import { dayMonth, outcomeLabel, outcomeTone, resultGroups, resultRows, scoreText } from '../lib/board'
 
-/** Every official result, grouped by tournament. Tap a match for its summary. */
+/** Official results by tournament: pick a tournament at the top, tap a match for its games. */
 export function Results({ now }: { now: Date }) {
   const { events, series, openEvent } = useEvents()
   const rows = resultRows(events, series, now)
@@ -11,13 +13,31 @@ export function Results({ now }: { now: Date }) {
   const wins = scored.filter((r) => r.won).length
   const latest = rows.find((r) => !(r.won === null && r.w === 0 && r.l === 0))
   const titles = groups.filter((g) => g.place === '1st')
+  // Selected tournament lives in the URL (?t=...), so a link opens the same one.
+  const [params, setParams] = useSearchParams()
+  const withRows = groups.filter((g) => g.rows.length > 0)
+  const picked = groups.find((g) => g.key === params.get('t')) ?? withRows[0] ?? groups[0]
+  const pick = (key: string) => setParams((p) => { p.set('t', key); return p }, { replace: true })
+  const record = (g: (typeof groups)[number]) => {
+    const done = g.rows.filter((r) => r.won !== null)
+    const w = done.filter((r) => r.won).length
+    return done.length ? `${w}–${done.length - w} in series` : 'No match data'
+  }
+  const shown = picked ? [picked] : []
+  // On phones the picker is one swipeable row: keep the chosen tournament in view.
+  const pickRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = pickRef.current
+    const el = row?.querySelector<HTMLElement>('.is-active')
+    if (row && el && row.scrollWidth > row.clientWidth) row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.clientWidth) / 2
+  }, [picked?.key])
 
   return (
     <>
       <div className="page-top">
         <BackHome />
         <h1 className="page-h1">Results</h1>
-        <p className="muted">Official matches, newest first, grouped by tournament. Tap a match for the game-by-game summary.</p>
+        <p className="muted">Pick a tournament, then tap a match for its games: draft, scoreboard and gold graph.</p>
       </div>
 
       <div className="stats">
@@ -32,7 +52,24 @@ export function Results({ now }: { now: Date }) {
           <span className="stat__detail">{latest ? `${latest.tournament} · ${dayMonth(latest.date)}` : ''}</span></div>
       </div>
 
-      {groups.map((g) => (
+      <section className="tour-pick" aria-label="Tournaments">
+        <h2 className="tour-pick__title">Tournaments</h2>
+        <div className="tour-pick__grid" ref={pickRef}>
+          {groups.map((g) => (
+            <button key={g.key} type="button" aria-pressed={g.key === picked?.key}
+              className={`tour-pick__btn${g.key === picked?.key ? ' is-active' : ''}${g.rows.length === 0 ? ' is-empty' : ''}`}
+              onClick={() => pick(g.key)}>
+              <span className="tour-pick__name">{g.name}</span>
+              <span className="tour-pick__meta">
+                <span className="small muted">{[g.dates, record(g)].filter(Boolean).join(' · ')}</span>
+                {g.place && <span className={`badge badge--${g.tone ?? 'neutral'}`}>{g.place === 'Out' ? 'Eliminated' : g.place}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {shown.map((g) => (
         <section key={g.key} className="group" aria-label={g.name}>
           <div className="group__head">
             <div className="group__text">

@@ -1,6 +1,7 @@
 // Tournament history and current season.
 // Game-level data lives in public/data/direborn-games.json (from OpenDota, team 10150434).
-// Placements without game data come from E-Rankings; EPL S19 from Hawk Live.
+// Placements without game data come from E-Rankings.
+// Rebuild the game file with: python3 scripts/results/build_games.py
 
 export type Tone = 'win' | 'loss' | 'gold' | 'champ' | 'est' | 'neutral' | 'next'
 
@@ -38,6 +39,17 @@ export interface Game {
   us: PlayerLine[]
   them: PlayerLine[]
   pb: { o: number; p: boolean; us: boolean; h: string; hk: string }[]
+  /** Stage, e.g. "Group stage · round robin" */
+  st?: string
+  /** Series format: 1, 3 or 5 */
+  bo?: number
+  /** First blood, seconds */
+  fb?: number
+  /** Gold and XP lead per minute, from Direborn's side (+ = Direborn ahead) */
+  gl?: number[]
+  xl?: number[]
+  /** Towers, barracks, Roshan: us = Direborn did it */
+  obj?: { t: number; k: 'tower' | 'barracks' | 'fort' | 'roshan'; us: boolean }[]
 }
 
 export interface TournamentInfo {
@@ -50,6 +62,8 @@ export interface TournamentInfo {
 }
 
 export const pastTournaments: TournamentInfo[] = [
+  { key: 'EPL S21', name: 'EPL World Series SEA · Season 21', dates: '7–27 Dec 2026', place: 'Playing', tone: 'next', info: 'Round robin Bo3, playoffs from 24 Dec · $10,000' },
+  { key: 'EPL S20', name: 'EPL World Series SEA · Season 20', dates: '12–28 Nov 2026', place: '1st', tone: 'champ', info: 'Champions · beat RyVex Esports 3–1 in the grand final · $5,000' },
   { key: 'EPL S19', name: 'EPL World Series SEA · Season 19', dates: '20 Oct – 6 Nov 2026', place: '1st', tone: 'champ', info: 'Champions · beat Royal Bear 3–0 in the grand final · $5,000' },
   { key: 'DreamLeague Season 30 Qualifiers', name: 'DreamLeague S30 · SEA closed qualifier', dates: '15–16 Oct 2026', place: 'Out', tone: 'loss', info: 'Double elimination · Bo3 · 1 slot to DreamLeague S30' },
   { key: 'EPL S18', name: 'EPL World Series SEA · Season 18', dates: 'Sep – Oct 2026', place: '3rd', tone: 'gold', info: 'Ended 8 Oct 2026 · Online' },
