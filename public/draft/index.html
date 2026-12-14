@@ -247,6 +247,19 @@ body:has(#v-draft.cur) main{max-width:1840px}
 .know .pt{width:64px;box-shadow:0 0 0 2px var(--tc)}.know.us{--tc:var(--us)}.know.them{--tc:var(--them)}
 .know b{font-size:14px}.know b small{font-weight:700;color:var(--tc);margin-left:6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 .know .nt{font-size:13px;margin-top:3px;white-space:pre-line}
+.combo{margin-top:14px}.combo>h3{margin:0 0 4px;font-size:14px;display:flex;align-items:center;gap:8px}
+.cbcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.cbside{--tc:var(--us)}.cbside.them{--tc:var(--them)}
+.cbside h4{margin:8px 0 6px;font-size:13px;color:var(--tc);text-transform:uppercase;letter-spacing:.05em}
+.cbside h5{margin:12px 0 4px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.cbrow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}.cbrow b{font-weight:700}
+.cbg{display:grid;grid-template-columns:44px minmax(0,1fr) auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+.cbg .res{font-weight:800;font-size:12px;border-radius:6px;padding:2px 0;text-align:center}.cbg .res.w{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}.cbg .res.l{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.cbg .tm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbg .tm b{font-size:13px}
+.lu{display:flex;gap:3px;--tw:40px}.lu .pt{width:40px;opacity:.55}.lu .pt.hit{opacity:1;box-shadow:0 0 0 2px var(--gold)}
+.cbg .vs{color:var(--mut);font-size:11px}
+.nxp{display:flex;flex-wrap:wrap;gap:6px}.nxp button{display:flex;align-items:center;gap:6px;min-height:0;padding:3px 8px 3px 3px;border-radius:8px;font-size:12px}.nxp .pt{width:48px}
+@media(max-width:1200px){.cbcols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:1200px){.tipcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:700px){.tipcols{grid-template-columns:minmax(0,1fr)}}
 /* draft history */
@@ -582,6 +595,31 @@ function knowHTML(id,team){const h=H.get(id);if(!h)return"";const pro=SRC==="pro
       else bits.push([us.includes(e.o)?"p":"",`${e.k==="combo"?"Combo":"Synergy"} with ${nm(e.o)}${us.includes(e.o)?" (in draft)":""}`])}
     bits.sort((a,b)=>(b[0]?1:0)-(a[0]?1:0));if(!bits.length&&!nt)bits.push(["","No notes yet. Add some on the Input tab."])}
   return `<div class="know ${team}">${pt(h)}<div><b>${esc(h.name)}<small>${esc(teamName(team))}</small></b>${nt?`<div class="nt">${esc(nt)}</div>`:""}${whyHTML(bits.slice(0,8))}</div></div>`}
+/* Tier 1 combinations: how the heroes each side has picked did together in the chosen pro games,
+   the closest real lineups (same heroes, ideally against the same enemy heroes), and what those teams picked next. */
+function comboHTML(){if(!PRO||!PRO.lines)return"";const d=S.draft,u=used(),fmt=t=>new Date(t*1e3).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+  const side=team=>{const mine=d[team].picks,theirs=d[other(team)].picks,name=esc(teamName(team));
+    if(!mine.length)return `<div class="cbside ${team}"><h4>${name}</h4><p class="empty">No picks yet.</p></div>`;
+    const has=(arr,x)=>arr.includes(x),combos=[];
+    const rec=hs=>{const g=PRO.lines.filter(l=>hs.every(x=>has(l.h,x)));return[hs,g.length,g.filter(l=>l.win).length]};
+    if(mine.length>=2)combos.push(rec(mine));
+    if(mine.length>=3)for(let i=0;i<mine.length;i++)for(let j=i+1;j<mine.length;j++)combos.push(rec([mine[i],mine[j]]));
+    const need=Math.min(2,mine.length);
+    const sim=PRO.lines.map(l=>({l,a:mine.filter(x=>has(l.h,x)).length,b:theirs.filter(x=>has(l.o,x)).length})).filter(x=>x.a>=need)
+      .sort((x,y)=>y.a-x.a||y.b-x.b||y.l.t-x.l.t);
+    const nx=new Map();for(const{l,a}of sim)for(const h of l.h)if(!u.has(h)){const e=nx.get(h)||{n:0,w:0,s:0};e.n++;e.w+=l.win?1:0;e.s+=a;nx.set(h,e)}
+    const next=[...nx].filter(([h])=>H.has(h)).sort((a,b)=>b[1].s-a[1].s||b[1].n-a[1].n).slice(0,8);
+    const wins=sim.filter(x=>x.l.win).length;
+    return `<div class="cbside ${team}"><h4>${name}: ${mine.map(nm).map(esc).join(" + ")}</h4>
+      ${combos.length?`<h5>Together in these games</h5>${combos.map(([hs,g,w])=>`<div class="cbrow"><span>${hs.map(nm).map(esc).join(" + ")}</span><b>${g?`${proWR(w,g,1)} · ${g} game${g>1?"s":""}`:"never picked together"}</b></div>`).join("")}`:""}
+      <h5>Closest Tier 1 lineups${theirs.length?" (most of these heroes, then most of the other side's)":""}: ${sim.length} game${sim.length===1?"":"s"}${sim.length?`, ${proPct(wins,sim.length)}% won`:""}</h5>
+      ${sim.slice(0,5).map(({l})=>`<div class="cbg"><span class="res ${l.win?"w":"l"}">${l.win?"Won":"Lost"}</span><span class="tm"><b>${esc(l.team)}</b> <span class="vs">${l.side} · ${fmt(l.t)}</span><span class="lu">${l.h.map(h=>pt(H.get(h)).replace('class="pt','class="pt'+(has(mine,h)?" hit":""))).join("")}</span></span>
+        <span class="vs">vs</span><span class="tm"><b>${esc(l.opp)}</b><span class="lu">${l.o.map(h=>pt(H.get(h)).replace('class="pt','class="pt'+(has(theirs,h)?" hit":""))).join("")}</span></span></div>`).join("")||'<p class="empty">No Tier 1 team played these heroes together.</p>'}
+      ${next.length?`<h5>Those teams also picked (still open)</h5><div class="nxp">${next.map(([h,e])=>`<button data-h="${esc(h)}" title="Put ${esc(nm(h))} in the next slot">${pt(H.get(h))}<span><b>${esc(nm(h))}</b><br>${e.n}× · ${proPct(e.w,e.n)}% won</span></button>`).join("")}</div>`:""}
+    </div>`};
+  return `<div class="panel combo"><h3>Tier 1 combinations <span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||PRO.label)}</span></h3>
+    <p class="kbd" style="margin:0">Compares the heroes each side has picked with real lineups from ${esc(PRO.label)} (${PRO.games} games). Gold outline = same hero as in this draft.</p>
+    <div class="cbcols">${side("us")}${side("them")}</div></div>`}
 function renderTips(){const el=$("tips");if(!el)return;const pro=SRC==="pro"&&PRO,[P,B]=pro?proLists():score(),d=S.draft;
   const order=cmSteps().filter(st=>st.kind==="picks"&&st.team&&d[st.team].picks[st.idx]).map(st=>[d[st.team].picks[st.idx],st.team]);
   const known=order.length?order:[...d.us.picks.map(x=>[x,"us"]),...d.them.picks.map(x=>[x,"them"])];
@@ -593,6 +631,7 @@ function renderTips(){const el=$("tips");if(!el)return;const pro=SRC==="pro"&&PR
     <div class="panel"><h3>Ban ${srcTag()}</h3><div class="list">${sgHTML(B.slice(0,8),"Nothing flagged yet.",true)}</div></div>
     <div class="panel"><h3>Hero knowledge ${srcTag()}</h3>${known.length?known.map(([id,t])=>knowHTML(id,t)).join(""):'<p class="empty">Picked heroes show here with what we know about them: notes, counters and synergies, or their pro numbers.</p>'}</div>
   </div>
+  ${comboHTML()}
   <p class="kbd" style="margin-top:8px">Click a suggested hero to put it in the next slot.</p>`}
 
 
@@ -612,7 +651,9 @@ async function loadPro(){const i=PROI,c=PROS[i];if(!c)return;if(PROC[i]){PRO=PRO
     const vs=new Map(),pair=new Map();
     for(const m of D.matchups){const a=idOf.get(m.a),b=idOf.get(m.b);if(a&&b)vs.set(a+"|"+b,m)}
     for(const m of D.pairs){const a=idOf.get(m.a),b=idOf.get(m.b);if(a&&b){pair.set(a+"|"+b,m);pair.set(b+"|"+a,m)}}
-    const P={label:c.label||D.league.name,short:c.short||"",games:D.games,byDid,vs,pair,all:D};PROC[i]=P;if(PROI===i){PRO=P;refresh()}}catch(e){}}
+    const lines=[];for(const m of D.matches||[]){const r=(m.rh||[]).map(x=>idOf.get(x)).filter(Boolean),d=(m.dh||[]).map(x=>idOf.get(x)).filter(Boolean);
+      lines.push({id:m.id,t:m.t,team:m.r,opp:m.d,win:!!m.rw,side:"Radiant",h:r,o:d},{id:m.id,t:m.t,team:m.d,opp:m.r,win:!m.rw,side:"Dire",h:d,o:r})}
+    const P={label:c.label||D.league.name,short:c.short||"",games:D.games,byDid,vs,pair,all:D,lines};PROC[i]=P;if(PROI===i){PRO=P;refresh()}}catch(e){}}
 function proRows(id,list){return list.map(([o,m])=>`<div class="prow">${pt(H.get(o))}<span>${esc(nm(o))}</span><span>${proWR(m.wins,m.games,3)} <span class="mut">${m.games}g</span></span></div>`).join("")}
 function proHeroHTML(id){if(!PRO)return"";const p=PRO.byDid.get(id),head=`<div class="panel pro" style="margin-top:14px"><b>${esc(PRO.label)}</b> <span class="ptag">Pro data</span><div class="mut">${PRO.games} pro games. Switch to Our data for the team's own entries.</div>`;
   if(!p||!(p.picks+p.bans))return head+`<p class="empty">Not picked or banned in this tournament.</p></div>`;
