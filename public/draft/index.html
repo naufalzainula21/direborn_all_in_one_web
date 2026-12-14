@@ -212,7 +212,7 @@ body:has(#v-draft.cur) main{max-width:1840px}
 .cmset{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;align-items:center;margin-top:10px}
 .cmg{display:flex;align-items:center;gap:8px}.cmg>span{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
 .cmg input{min-height:34px;padding:4px 10px;width:170px;font-size:14px}
-.cmlay{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
+.cmlay{display:grid;grid-template-columns:400px minmax(0,1fr) 270px;gap:20px;align-items:start}
 #dwall{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 30px;--tw:68px}
 #dwall .grp h3{font-family:"Chakra Petch",system-ui,sans-serif;font-size:16px;color:var(--ink);margin:6px 0 8px}#dwall .grp h3 span{display:none}
 #dwall .grid{gap:5px}
@@ -237,32 +237,36 @@ body:has(#v-draft.cur) main{max-width:1840px}
 @media(max-width:1000px){.cmlay{grid-template-columns:minmax(0,1fr)}.cmord{position:static;order:-1}.cmcols{max-width:420px;margin:auto}}
 @media(max-width:700px){#dwall{grid-template-columns:minmax(0,1fr)}.cmcols{max-width:250px}}
 /* draft tips, under the hero wall */
-.tips{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
-.tiphead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}
-.tiphead h2{margin:0;font-family:"Chakra Petch",system-ui,sans-serif;font-size:20px}
-.tiphead .tabs{margin:0 0 0 auto}
-.tipcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
-.tipcols h3{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px}
-.tipcols .sg{grid-template-columns:18px 64px minmax(0,1fr) auto;padding:6px 2px}.tipcols .sg .pt{width:64px}
+.tips{position:sticky;top:calc(var(--toph,118px) + 12px);max-height:calc(100vh - var(--toph,118px) - 24px);overflow:auto;overscroll-behavior:contain;
+  background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px 14px}
+.tiphead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:8px}
+.tiphead h2{margin:0;font-family:"Chakra Petch",system-ui,sans-serif;font-size:19px}
+.tiphead .prosel{max-width:100%;flex:1 1 100%}
+.tips .tabs.roles{margin:0 0 8px;gap:4px}.tips .tabs.roles .chip{min-height:30px;padding:2px 10px;font-size:12px}
+.tiptabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--p2);border-radius:10px;padding:3px;margin-bottom:10px;position:sticky;top:-12px;z-index:2}
+.tiptabs button{min-height:34px;padding:2px 4px;border:0;border-radius:8px;background:none;font-size:13px;font-weight:700;color:var(--mut)}
+.tiptabs button.on{background:var(--p1);color:var(--ink);box-shadow:0 1px 2px #0002}
+.tiptabs button small{color:var(--mut);font-weight:600;margin-left:3px}
+.tips h3{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tips .sg{grid-template-columns:18px 64px minmax(0,1fr) auto;padding:6px 2px}.tips .sg .pt{width:64px}
 .know{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 10px;padding:7px 2px;border-bottom:1px solid var(--line);align-items:start}
 .know .pt{width:64px;box-shadow:0 0 0 2px var(--tc)}.know.us{--tc:var(--us)}.know.them{--tc:var(--them)}
 .know b{font-size:14px}.know b small{font-weight:700;color:var(--tc);margin-left:6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 .know .nt{font-size:13px;margin-top:3px;white-space:pre-line}
-.combo{margin-top:14px}.combo>h3{margin:0 0 4px;font-size:14px;display:flex;align-items:center;gap:8px}
-.cbcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
-.cbside{--tc:var(--us)}.cbside.them{--tc:var(--them)}
-.cbside h4{margin:8px 0 6px;font-size:13px;color:var(--tc);text-transform:uppercase;letter-spacing:.05em}
-.cbside h5{margin:12px 0 4px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
-.cbrow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}.cbrow b{font-weight:700}
-.cbg{display:grid;grid-template-columns:44px minmax(0,1fr) auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
-.cbg .res{font-weight:800;font-size:12px;border-radius:6px;padding:2px 0;text-align:center}.cbg .res.w{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}.cbg .res.l{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
-.cbg .tm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbg .tm b{font-size:13px}
-.lu{display:flex;gap:3px;--tw:40px}.lu .pt{width:40px;opacity:.55}.lu .pt.hit{opacity:1;box-shadow:0 0 0 2px var(--gold)}
+.cbside{--tc:var(--us);margin-bottom:10px}.cbside.them{--tc:var(--them)}
+.cbside h4{margin:10px 0 6px;font-size:13px;color:var(--tc);text-transform:uppercase;letter-spacing:.05em}
+.cbside h5{margin:12px 0 4px;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.cbrow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}.cbrow b{font-weight:700;white-space:nowrap}
+.cbg{display:grid;grid-template-columns:42px minmax(0,1fr);gap:3px 8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+.cbg .res{grid-row:span 2;font-weight:800;font-size:11px;border-radius:6px;padding:3px 0;text-align:center}.cbg .res.w{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}.cbg .res.l{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.cbg .tm{display:flex;align-items:center;gap:8px;min-width:0}.cbg .tm b{font-size:12px;width:96px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lu{display:flex;gap:3px}.lu .pt{width:38px;opacity:.55}.lu .pt.hit{opacity:1;box-shadow:0 0 0 2px var(--gold)}
 .cbg .vs{color:var(--mut);font-size:11px}
-.nxp{display:flex;flex-wrap:wrap;gap:6px}.nxp button{display:flex;align-items:center;gap:6px;min-height:0;padding:3px 8px 3px 3px;border-radius:8px;font-size:12px}.nxp .pt{width:48px}
-@media(max-width:1200px){.cbcols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:1200px){.tipcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-@media(max-width:700px){.tipcols{grid-template-columns:minmax(0,1fr)}}
+.nxp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}.nxp button{display:flex;align-items:center;gap:6px;min-height:0;padding:3px 6px 3px 3px;border-radius:8px;font-size:12px;text-align:left}.nxp .pt{width:46px;flex:none}
+.tipfoot{margin:8px 0 0}
+@media(max-width:1600px){.cmlay{grid-template-columns:330px minmax(0,1fr) 230px;gap:14px}#dwall{--tw:52px;gap:6px 18px}.tips .sg{grid-template-columns:16px 52px minmax(0,1fr) auto}.tips .sg .pt{width:52px}
+  .cbg .tm b{width:76px}.lu .pt{width:32px}body:has(#v-draft.cur) #proSel{display:none}}
+@media(max-width:1150px){.cmlay{grid-template-columns:minmax(0,1fr) 230px}.tips{grid-column:1/-1;order:3;position:static;max-height:none}}
 /* draft history */
 .hlay{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start;margin-top:10px}
 .hside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--toph,118px) + 12px)}
@@ -379,11 +383,11 @@ body:has(#v-draft.cur) main{max-width:1840px}
       </div>
     </div>
     <div class="cmlay">
+      <aside class="tips" id="tips" aria-label="Draft tips"></aside>
       <div class="cmleft">
         <div class="bar"><input type="search" id="dq" placeholder="Just start typing a hero name · Enter places the first match" aria-label="Search heroes in draft">
           <button id="undo" class="chip">Undo</button><button id="reset" class="chip">Reset</button></div>
         <div class="nonames" id="dwall"></div>
-        <section class="tips" id="tips" aria-label="Draft tips"></section>
       </div>
       <aside class="cmord" aria-label="Draft order"><div class="cmcols" id="cmCols"></div>
         <p class="kbd" style="margin:10px 0 0;text-align:center">Click a filled slot to swap that hero</p></aside>
@@ -618,26 +622,28 @@ function comboHTML(){if(!PRO||!PRO.lines)return"";const d=S.draft,u=used(),fmt=t
     return `<div class="cbside ${team}"><h4>${name}: ${mine.map(nm).map(esc).join(" + ")}</h4>
       ${combos.length?`<h5>Together in these games</h5>${combos.map(([hs,g,w])=>`<div class="cbrow"><span>${hs.map(nm).map(esc).join(" + ")}</span><b>${g?`${proWR(w,g,1)} · ${g} game${g>1?"s":""}`:"never picked together"}</b></div>`).join("")}`:""}
       <h5>Closest Tier 1 lineups${theirs.length?" (most of these heroes, then most of the other side's)":""}: ${sim.length} game${sim.length===1?"":"s"}${sim.length?`, ${proPct(wins,sim.length)}% won`:""}</h5>
-      ${sim.slice(0,5).map(({l})=>`<div class="cbg"><span class="res ${l.win?"w":"l"}">${l.win?"Won":"Lost"}</span><span class="tm"><b>${esc(l.team)}</b> <span class="vs">${l.side} · ${fmt(l.t)}</span><span class="lu">${l.h.map(h=>pt(H.get(h)).replace('class="pt','class="pt'+(has(mine,h)?" hit":""))).join("")}</span></span>
-        <span class="vs">vs</span><span class="tm"><b>${esc(l.opp)}</b><span class="lu">${l.o.map(h=>pt(H.get(h)).replace('class="pt','class="pt'+(has(theirs,h)?" hit":""))).join("")}</span></span></div>`).join("")||'<p class="empty">No Tier 1 team played these heroes together.</p>'}
+      ${sim.slice(0,5).map(({l})=>`<div class="cbg"><span class="res ${l.win?"w":"l"}">${l.win?"Won":"Lost"}</span><span class="tm"><b title="${esc(l.team)} · ${l.side} · ${fmt(l.t)}">${esc(l.team)}</b><span class="lu">${l.h.map(h=>pt(H.get(h)).replace('class="pt','class="pt'+(has(mine,h)?" hit":""))).join("")}</span></span>
+        <span class="tm"><b class="vs" title="${l.side} · ${fmt(l.t)}">vs ${esc(l.opp)}</b><span class="lu">${l.o.map(h=>pt(H.get(h)).replace('class="pt','class="pt'+(has(theirs,h)?" hit":""))).join("")}</span></span></div>`).join("")||'<p class="empty">No Tier 1 team played these heroes together.</p>'}
       ${next.length?`<h5>Those teams also picked (still open)</h5><div class="nxp">${next.map(([h,e])=>`<button data-h="${esc(h)}" title="Put ${esc(nm(h))} in the next slot">${pt(H.get(h))}<span><b>${esc(nm(h))}</b><br>${e.n}× · ${proPct(e.w,e.n)}% won</span></button>`).join("")}</div>`:""}
     </div>`};
-  return `<div class="panel combo"><h3>Tier 1 combinations <span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||PRO.label)}</span></h3>
-    <p class="kbd" style="margin:0">Compares the heroes each side has picked with real lineups from ${esc(PRO.label)} (${PRO.games} games). Gold outline = same hero as in this draft.</p>
-    <div class="cbcols">${side("us")}${side("them")}</div></div>`}
-function renderTips(){const el=$("tips");if(!el)return;const pro=SRC==="pro"&&PRO,[P,B]=pro?proLists():score(),d=S.draft;
+  return `<h3>Tier 1 combinations <span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||PRO.label)}</span></h3>
+    <p class="kbd" style="margin:0">Each side's picks compared with real lineups from ${esc(PRO.label)} (${PRO.games} games). Gold outline = same hero as in this draft.</p>
+    ${side("us")}${side("them")}`}
+let TIPTAB="pick";try{TIPTAB=localStorage.getItem("direborn-tiptab")||"pick"}catch(e){}
+function renderTips(){const el=$("tips");if(!el)return;const pro=SRC==="pro"&&PRO,[P,B]=pro?proLists():score(),d=S.draft,st=el.scrollTop;
   const order=cmSteps().filter(st=>st.kind==="picks"&&st.team&&d[st.team].picks[st.idx]).map(st=>[d[st.team].picks[st.idx],st.team]);
   const known=order.length?order:[...d.us.picks.map(x=>[x,"us"]),...d.them.picks.map(x=>[x,"them"])];
+  const tabs=[["pick","Pick"],["ban","Ban"],["know","Heroes",known.length],["combo","Tier 1"]];
+  const body={pick:()=>`<h3>Pick for Direborn ${srcTag()}</h3><div class="list">${sgHTML(P.slice(0,10),pro?"Nothing to suggest for this role from these games yet.":"Add heroes to the draft; picks are ranked from the team's synergy, combo and counter ratings.")}</div>`,
+    ban:()=>`<h3>Ban ${srcTag()}</h3><div class="list">${sgHTML(B.slice(0,10),"Nothing flagged yet.",true)}</div>`,
+    know:()=>`<h3>Hero knowledge ${srcTag()}</h3>${known.length?known.map(([id,t])=>knowHTML(id,t)).join(""):'<p class="empty">Picked heroes show here with what we know about them: notes, counters and synergies, or their pro numbers.</p>'}`,
+    combo:()=>comboHTML()||'<p class="empty">Tier 1 data is still loading.</p>'}[tabs.some(t=>t[0]===TIPTAB)?TIPTAB:"pick"];
   el.innerHTML=`<div class="tiphead"><h2>Tips</h2><div class="srcsw" role="group" aria-label="Tips data"><button type="button" data-src="our" class="${SRC==="our"?"on":""}" aria-pressed="${SRC==="our"}">Our data</button><button type="button" data-src="pro" class="${SRC==="pro"?"on":""}" aria-pressed="${SRC==="pro"}"${PRO?"":" disabled"}>${esc(PRO?(PRO.short||PRO.label):"Pro data")}</button></div>
-    ${SRC==="pro"&&PROS.length>1?`<select class="prosel" data-prosel aria-label="Pro data tournament">${PROS.map((c,i)=>`<option value="${i}"${i===PROI?" selected":""}>${esc(c.label)}</option>`).join("")}</select>`:""}
-    <div class="tabs">${[0,1,2,3,4,5].map(p=>`<button class="chip${need===p?" on":""}" data-need="${p}">${p?"Pos "+p:"Any role"}</button>`).join("")}</div></div>
-  <div class="tipcols">
-    <div class="panel"><h3>Pick for Direborn ${srcTag()}</h3><div class="list">${sgHTML(P.slice(0,8),pro?"Nothing to suggest for this role from these games yet.":"Add heroes to the draft; picks are ranked from the team's synergy, combo and counter ratings.")}</div></div>
-    <div class="panel"><h3>Ban ${srcTag()}</h3><div class="list">${sgHTML(B.slice(0,8),"Nothing flagged yet.",true)}</div></div>
-    <div class="panel"><h3>Hero knowledge ${srcTag()}</h3>${known.length?known.map(([id,t])=>knowHTML(id,t)).join(""):'<p class="empty">Picked heroes show here with what we know about them: notes, counters and synergies, or their pro numbers.</p>'}</div>
-  </div>
-  ${comboHTML()}
-  <p class="kbd" style="margin-top:8px">Click a suggested hero to put it in the next slot.</p>`}
+    ${SRC==="pro"&&PROS.length>1?`<select class="prosel" data-prosel aria-label="Pro data tournament">${PROS.map((c,i)=>`<option value="${i}"${i===PROI?" selected":""}>${esc(c.label)}</option>`).join("")}</select>`:""}</div>
+  <div class="tabs roles">${[0,1,2,3,4,5].map(p=>`<button class="chip${need===p?" on":""}" data-need="${p}">${p?"Pos "+p:"Any role"}</button>`).join("")}</div>
+  <div class="tiptabs" role="tablist">${tabs.map(([k,t,n])=>`<button role="tab" data-tiptab="${k}" class="${TIPTAB===k?"on":""}" aria-selected="${TIPTAB===k}">${t}${n?`<small>${n}</small>`:""}</button>`).join("")}</div>
+  <div>${body()}</div>
+  <p class="kbd tipfoot">Click a suggested hero to put it in the next slot.</p>`;el.scrollTop=st}
 
 
 
@@ -737,6 +743,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.dataset.cmfirst){S.draft.first=S.draft.first===t.dataset.cmfirst?"":t.dataset.cmfirst;REP=null;putDraft();return}
   if(t.dataset.rep){const[tm,k,i]=t.dataset.rep.split("-"),same=REP&&REP.team===tm&&REP.kind===k&&REP.idx===+i;REP=same?null:{team:tm,kind:k,idx:+i};renderDraft();if(REP)$("dq").focus();return}
   if(t.dataset.need){need=+t.dataset.need;renderDraft();return}
+  if(t.dataset.tiptab){TIPTAB=t.dataset.tiptab;try{localStorage.setItem("direborn-tiptab",TIPTAB)}catch(e){}$("tips").scrollTop=0;renderTips();return}
   if(t.dataset.src){setSrc(t.dataset.src);return}
   if(t.id==="undo"){const lg=S.draft.log||[],m=lg.pop();if(m){const[s,k]=m.split("-");S.draft[s][k].pop();REP=null;putDraft()}return}
   if(t.id==="reset"){if(t.dataset.sure){delete t.dataset.sure;t.textContent="Reset";t.blur();$("dq").value="";const{enemy,side,first}=S.draft;S.draft={...emptyDraft(),enemy,side,first};REP=null;putDraft()}else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Reset"}},3000)}return}
