@@ -47,12 +47,12 @@ textarea{width:100%;min-height:76px;resize:vertical}
 .sh-ghost:hover{background:var(--shsoft);border-color:var(--shline)}
 .sh-ghost svg{width:16px;height:16px}
 .sb{position:sticky;top:var(--sh,65px);z-index:20;background:var(--hdr);border-bottom:1px solid var(--line)}
-.sb-in{padding:0 20px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 18px;min-height:52px}
+.sb-in{padding:0 max(20px,calc((100% - 1120px) / 2 + 24px));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 18px;min-height:52px}
 .hopts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px;padding:10px 14px;background:var(--p1);border:1px solid var(--line);border-radius:var(--r)}
 .hopts .prosel{max-width:none;min-width:min(420px,100%)}
 .hopt-l{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}.hopt-n{margin-left:auto}
 .sb-r{display:flex;align-items:center;justify-content:flex-end;gap:12px}
-.sb-t{justify-self:end;padding-right:10px;border-right:1px solid var(--line);margin-right:2px;font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+.sb-t{justify-self:start;font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
 #dnav{display:flex;gap:2px;align-self:stretch;justify-self:center}
 #dnav a{display:inline-flex;align-items:center;padding:0 14px;color:var(--mut);text-decoration:none;font-weight:600;font-size:14px;border-bottom:3px solid transparent;margin-bottom:-1px}
 #dnav a:hover{color:var(--ink)}
