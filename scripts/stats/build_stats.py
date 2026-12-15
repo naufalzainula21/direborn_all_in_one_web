@@ -94,6 +94,8 @@ for m in matches:
         "rs": m["radiant_score"], "ds": m["dire_score"], "series": m.get("series_id"),
         "rh": [p["hero_id"] for p in m["players"] if p["isRadiant"]],
         "dh": [p["hero_id"] for p in m["players"] if not p["isRadiant"]],
+        # full Captains Mode order: [hero id, 1 = pick / 0 = ban, 0 = Radiant / 1 = Dire]
+        "pb": [[x["hero_id"], 1 if x["is_pick"] else 0, x["team"]] for x in sorted(m.get("picks_bans") or [], key=lambda x: x["order"])],
     })
 
 n = len(matches)

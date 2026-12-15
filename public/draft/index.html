@@ -230,6 +230,15 @@ body:has(#v-draft.cur) main{max-width:1840px}
 .svrow b{font-size:14px}.svrow .meta{font-size:12px;color:var(--mut)}
 .svlu{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:4px}.svlu span{display:flex;gap:3px}.svlu .pt{width:40px}
 .svlu .u .pt{box-shadow:0 0 0 2px var(--us)}.svlu .t .pt{box-shadow:0 0 0 2px var(--them)}
+.bafters{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 16px}
+.bafter{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}
+.bafter .pt{width:52px}.bafter .bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.bafter .bp{text-align:right;line-height:1.2}.bafter .bp small{color:var(--mut);font-size:11px}.bafter .bp em{display:block;font-style:normal;font-size:10px;font-weight:700;color:var(--them)}
+.bafter.clk{cursor:pointer}.bafter.clk:hover{background:var(--p2)}
+.expb{margin:0 0 12px}.expb h4{margin:0 0 2px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.expb.us h4{color:var(--them)}.expb.them h4{color:var(--us)}
+.expb .bafter{grid-template-columns:40px minmax(0,1fr)}.expb .bafter .pt{width:40px}.bfrom{display:block;font-weight:500;color:var(--mut);font-size:11px;white-space:normal}
+.bafl{font-size:12px!important;color:var(--mut)}
+.tips .bafters{grid-template-columns:minmax(0,1fr)}.tips .bafter{grid-template-columns:40px minmax(0,1fr) auto}.tips .bafter .pt{width:40px}
 .svname{cursor:text}.svname:hover{text-decoration:underline dotted}
 .svpen{min-height:24px;padding:0 8px;font-size:11px;margin:0 6px}
 .svren{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}.svren input{min-height:32px;width:min(340px,60vw);font-size:14px}.svren .chip{min-height:30px;padding:2px 10px;font-size:12px}
@@ -731,7 +740,16 @@ function knowHTML(id,team){const h=H.get(id);if(!h)return"";const pro=SRC==="pro
       else if(e.k==="counters")bits.push([th.includes(e.o)?"p":"",`Counters ${nm(e.o)}${th.includes(e.o)?" (in draft)":""}`]);
       else bits.push([us.includes(e.o)?"p":"",`${e.k==="combo"?"Combo":"Synergy"} with ${nm(e.o)}${us.includes(e.o)?" (in draft)":""}`])}
     bits.sort((a,b)=>(b[0]?1:0)-(a[0]?1:0));if(!bits.length&&!nt)bits.push(["","No notes yet. Add some on the Input tab."])}
-  return `<div class="know ${team}">${pt(h)}<div><b>${esc(h.name)}<small>${esc(teamName(team))}</small></b>${nt?`<div class="nt">${esc(nt)}</div>`:""}${whyHTML(bits.slice(0,8))}</div></div>`}
+  const ba=PRO&&bansAfter(id,used()),baTxt=ba&&ba.rows.length?`<div class="nt bafl"><span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||"Tier 1")}</span> then usually banned: ${ba.rows.slice(0,3).map(x=>`${esc(nm(x.id))} ${x.pct}%`).join(", ")}</div>`:"";
+  return `<div class="know ${team}">${pt(h)}<div><b>${esc(h.name)}<small>${esc(teamName(team))}</small></b>${nt?`<div class="nt">${esc(nt)}</div>`:""}${whyHTML(bits.slice(0,8))}${baTxt}</div></div>`}
+/* Summed over one side's picks: heroes the other team banned after picks like these, still open in this draft. */
+function expectBansHTML(team){const picks=S.draft[team].picks;if(!PRO||!PRO.after||!picks.length)return"";const u=used(),acc=new Map();
+  for(const id of picks){const r=bansAfter(id,u);if(!r)continue;for(const x of r.rows){let a=acc.get(x.id);if(!a)acc.set(x.id,a={s:0,from:[]});a.s+=x.pct;a.from.push(`${nm(id)} ${x.pct}%`)}}
+  const top=[...acc].sort((a,b)=>b[1].s-a[1].s).slice(0,5);if(!top.length)return"";
+  const us=team==="us",title=us?`Expect ${esc(teamName("them"))} to ban`:`Tier 1 teams answered picks like theirs by banning`;
+  return `<div class="expb ${team}"><h4>${title} <span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||"Tier 1")}</span></h4>
+    <p class="kbd" style="margin:0 0 4px">${us?"Banned by the other team after Direborn's picks in these games.":"Banned after the enemy's picks in these games. Click one to ban it."}</p>
+    ${top.map(([b,a])=>`<div class="bafter${us?"":" clk"}"${us?"":` data-h="${esc(b)}" title="Put ${esc(nm(b))} in the next slot"`}>${pt(H.get(b))}<span class="bn">${esc(nm(b))}<small class="bfrom">after ${a.from.map(esc).join(" · ")}</small></span><span class="bp"></span></div>`).join("")}</div>`}
 /* Tier 1 combinations: how the heroes each side has picked did together in the chosen pro games,
    the closest real lineups (same heroes, ideally against the same enemy heroes), and what those teams picked next. */
 function comboHTML(){if(!PRO||!PRO.lines)return"";const d=S.draft,u=used(),fmt=t=>new Date(t*1e3).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
@@ -764,7 +782,7 @@ function renderTips(){const el=$("tips");if(!el)return;const pro=SRC==="pro"&&PR
   const tabs=[["pick","Pick"],["ban","Ban"],["know","Heroes",known.length],["combo","Tier 1"]];
   const body={pick:()=>`<h3>Pick for Direborn ${srcTag()}</h3><div class="list">${sgHTML(P.slice(0,10),pro?"Nothing to suggest for this role from these games yet.":"Add heroes to the draft; picks are ranked from the team's synergy, combo and counter ratings.")}</div>`,
     ban:()=>`<h3>Ban ${srcTag()}</h3><div class="list">${sgHTML(B.slice(0,10),"Nothing flagged yet.",true)}</div>`,
-    know:()=>`<h3>Hero knowledge ${srcTag()}</h3>${known.length?known.map(([id,t])=>knowHTML(id,t)).join(""):'<p class="empty">Picked heroes show here with what we know about them: notes, counters and synergies, or their pro numbers.</p>'}`,
+    know:()=>`${expectBansHTML("them")}${expectBansHTML("us")}<h3>Hero knowledge ${srcTag()}</h3>${known.length?known.map(([id,t])=>knowHTML(id,t)).join(""):'<p class="empty">Picked heroes show here with what we know about them: notes, counters and synergies, or their pro numbers.</p>'}`,
     combo:()=>comboHTML()||'<p class="empty">Tier 1 data is still loading.</p>'}[tabs.some(t=>t[0]===TIPTAB)?TIPTAB:"pick"];
   el.innerHTML=`<div class="tiphead"><h2>Tips</h2><div class="srcsw" role="group" aria-label="Tips data"><button type="button" data-src="our" class="${SRC==="our"?"on":""}" aria-pressed="${SRC==="our"}">Our data</button><button type="button" data-src="pro" class="${SRC==="pro"?"on":""}" aria-pressed="${SRC==="pro"}"${PRO?"":" disabled"}>${esc(PRO?(PRO.short||PRO.label):"Pro data")}</button></div>
     ${SRC==="pro"&&PROS.length>1?`<select class="prosel" data-prosel aria-label="Pro data tournament">${PROS.map((c,i)=>`<option value="${i}"${i===PROI?" selected":""}>${esc(c.label)}</option>`).join("")}</select>`:""}</div>
@@ -792,8 +810,21 @@ async function loadPro(){const i=PROI,c=PROS[i];if(!c)return;if(PROC[i]){PRO=PRO
     for(const m of D.pairs){const a=idOf.get(m.a),b=idOf.get(m.b);if(a&&b){pair.set(a+"|"+b,m);pair.set(b+"|"+a,m)}}
     const lines=[];for(const m of D.matches||[]){const r=(m.rh||[]).map(x=>idOf.get(x)).filter(Boolean),d=(m.dh||[]).map(x=>idOf.get(x)).filter(Boolean);
       lines.push({id:m.id,t:m.t,team:m.r,opp:m.d,win:!!m.rw,side:"Radiant",h:r,o:d},{id:m.id,t:m.t,team:m.d,opp:m.r,win:!m.rw,side:"Dire",h:d,o:r})}
-    const P={label:c.label||D.league.name,short:c.short||"",games:D.games,byDid,vs,pair,all:D,lines};PROC[i]=P;if(PROI===i){PRO=P;refresh()}}catch(e){}}
+    /* after.get(hero) = {n: games where it was picked, bans: Map(hero -> times the other team banned it later in that draft)} */
+    const after=new Map();for(const m of D.matches||[]){const pb=(m.pb||[]).map(([h,p,t])=>[idOf.get(h),p,t]);
+      pb.forEach(([h,p,t],i)=>{if(!p||!h)return;let a=after.get(h);if(!a)after.set(h,a={n:0,bans:new Map()});a.n++;const seen=new Set();
+        for(let j=i+1;j<pb.length;j++){const[b,q,u]=pb[j];if(!q&&u!==t&&b&&!seen.has(b)){seen.add(b);a.bans.set(b,(a.bans.get(b)||0)+1)}}})}
+    const P={label:c.label||D.league.name,short:c.short||"",games:D.games,byDid,vs,pair,all:D,lines,after};PROC[i]=P;if(PROI===i){PRO=P;refresh()}}catch(e){}}
 function proRows(id,list){return list.map(([o,m])=>`<div class="prow">${pt(H.get(o))}<span>${esc(nm(o))}</span><span>${proWR(m.wins,m.games,3)} <span class="mut">${m.games}g</span></span></div>`).join("")}
+/* What the other team banned after this hero was picked, in the chosen Tier 1 games.
+   pct = share of those games; base = how often that hero is banned in all games, to show what is a real answer to the pick. */
+function bansAfter(id,skip){const a=PRO&&PRO.after&&PRO.after.get(id);if(!a||a.n<3)return null;
+  const rows=[...a.bans].filter(([b,c])=>c>=2&&H.has(b)&&!(skip&&skip.has(b))).map(([b,c])=>{const p=PRO.byDid.get(b);return{id:b,c,pct:proPct(c,a.n),base:p?proPct(p.bans,PRO.games):0}})
+    .sort((x,y)=>y.c-x.c||(y.pct-y.base)-(x.pct-x.base));return{n:a.n,rows}}
+function bansAfterHTML(id,{skip,limit=6,click=false}={}){const r=bansAfter(id,skip);if(!r)return'<p class="empty">Picked fewer than 3 times in these games.</p>';
+  if(!r.rows.length)return'<p class="empty">No ban came up twice after it.</p>';
+  return r.rows.slice(0,limit).map(x=>{const h=H.get(x.id),hot=x.pct>=x.base*1.5&&x.pct-x.base>=8;
+    return `<div class="bafter${click?" clk":""}"${click?` data-h="${esc(x.id)}" title="Put ${esc(h.name)} in the next slot"`:""}>${pt(h)}<span class="bn">${esc(h.name)}</span><span class="bp"><b>${x.pct}%</b> <small>${x.c} of ${r.n}</small>${hot?`<em title="Banned in ${x.base}% of all games">usually ${x.base}%</em>`:""}</span></div>`}).join("")}
 function proHeroHTML(id){if(!PRO)return"";const p=PRO.byDid.get(id),head=`<div class="panel pro" style="margin-top:14px"><b>${esc(PRO.label)}</b> <span class="ptag">Pro data</span><div class="mut">${PRO.games} pro games. Switch to Our data for the team's own entries.</div>`;
   if(!p||!(p.picks+p.bans))return head+`<p class="empty">Not picked or banned in this tournament.</p></div>`;
   const main=(p.pos||[])[0],edge=m=>2*m.wins-m.games,vs=[],with_=[];
@@ -805,7 +836,9 @@ function proHeroHTML(id){if(!PRO)return"";const p=PRO.byDid.get(id),head=`<div c
   return head+`<div class="pstats"><span>Picks <b>${p.picks}</b></span><span>Win rate ${p.picks?proWR(p.wins,p.picks):"–"}</span><span>Bans <b>${p.bans}</b></span><span>Contest <b>${proPct(p.picks+p.bans,PRO.games)}%</b></span>${main?`<span>Mostly <b>Pos ${main.pos}</b> (${proPct(main.games,p.picks)}%)</span>`:""}${p.firstPicks?`<span>First pick <b>${p.firstPicks}×</b></span>`:""}</div>
   <div class="pcols"><div><h4>Did well against</h4>${proRows(id,good)||'<p class="empty">Nothing with 3+ games.</p>'}</div>
   <div><h4>Struggled against</h4>${proRows(id,bad)||'<p class="empty">Nothing with 3+ games.</p>'}</div>
-  <div><h4>Played most with</h4>${proRows(id,w)||'<p class="empty">No pair with 3+ games.</p>'}</div></div></div>`}
+  <div><h4>Played most with</h4>${proRows(id,w)||'<p class="empty">No pair with 3+ games.</p>'}</div></div>
+  <h4 style="margin-top:14px">After ${esc(H.get(id)?H.get(id).name:"it")} is picked, the other team usually bans</h4>
+  <div class="bafters">${bansAfterHTML(id,{limit:8})}</div><p class="kbd" style="margin:4px 0 0">Share of the games where it was picked; "usually" = how often that hero is banned in all of these games.</p></div>`}
 function proScore(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B=[];
   for(const[id,p]of PRO.byDid){if(u.has(id)||!H.has(id))continue;let s=0,b=0;const why=[],bwhy=[];
     for(const e of th){const m=PRO.vs.get(id+"|"+e);if(m){const d=proPct(m.wins,m.games)-50;s+=d*Math.min(m.games,6)/6;why.push([d>=0?"p":"n",`vs ${nm(e)} ${proPct(m.wins,m.games)}% (${m.games}g)`])}
