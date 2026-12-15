@@ -585,7 +585,7 @@ const didOf=n=>{n=PRO_ALIAS[n]||n;return KEEP[n]||slug(n)};
 async function loadTeams(){if(TEAMS)return TEAMS;const u=(window.DIREBORN_CONFIG||{}).teams;if(!u)return null;
   try{const r=await fetch(u);if(!r.ok)return null;const D=await r.json(),hn=D.heroes||{},m=o=>{const x=new Map();for(const[k,v]of Object.entries(o||{})){const id=hn[k]&&didOf(hn[k]);if(id)x.set(id,v)}return x};
     TEAMS={label:D.label,list:Object.entries(D.teams).map(([name,t])=>({name,games:t.games,wins:t.wins,picks:m(t.picks),bans:m(t.bans),earlyBans:m(t.earlyBans),earlyPicks:m(t.earlyPicks),pos:m(t.pos)}))};return TEAMS}catch(e){return null}}
-const SIM_FAV=["Team Liquid","Team Yandex"];
+const SIM_FAV=["Team Liquid","Team Yandex","Team Nemesis"];
 let simForm={team:"Team Liquid",side:"radiant",first:"random"};
 async function openSim(){const P=$("simPanel");if(!P.hidden){P.hidden=true;return}P.hidden=false;P.innerHTML='<p class="empty">Loading teams…</p>';
   const T=await loadTeams();if(!T){P.innerHTML='<p class="empty">Team data could not be loaded.</p>';return}renderSimForm()}
