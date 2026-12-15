@@ -1,12 +1,14 @@
 // Draft Simulator API (/api/draft/*), used by the static app in public/draft/.
 // Open to everyone for now: no login needed to view or edit (Naufal, 9 Dec 2026).
 //
-//   GET    /api/draft/state           -> { meta, links, draft }
+//   GET    /api/draft/state           -> { meta, links, draft, drafts, saved }
 //   PUT    /api/draft/heroes/{id}     body: Hero  -> 204
 //   PUT    /api/draft/links/{id}      body: Link  -> 204
 //   DELETE /api/draft/links/{id}                  -> 204
 //   PUT    /api/draft/draft           body: Draft -> 204   (board 1)
 //   PUT    /api/draft/draft/{2|3}     body: Draft -> 204   (boards 2 and 3; state lists them in `drafts`)
+//   PUT    /api/draft/saved/{id}      body: { name, at, draft, ... } -> 204   (named copies; state lists them in `saved`)
+//   DELETE /api/draft/saved/{id}                  -> 204
 //
 // Every page polls /state every few seconds. To keep that cheap on the free plan,
 // /state answers with an ETag built from a revision number; the browser sends it
@@ -24,7 +26,7 @@ const TABLE = `CREATE TABLE IF NOT EXISTS draft_data (
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (kind, id)
 )`
-// kind: 'hero' | 'link' | 'draft' (id '' = board 1, '2' / '3' = other boards) | 'rev' (id '', data = revision number)
+// kind: 'hero' | 'link' | 'draft' (id '' = board 1, '2' / '3' = other boards) | 'saved' (named draft copies) | 'rev' (id '', data = revision number)
 
 let ready: Promise<unknown> | null = null
 function ensureTable(db: D1Database) {
@@ -72,13 +74,14 @@ export async function handleDraft(request: Request, db: D1Database, parts: strin
     // Cloudflare may weaken the ETag (W/"...") when it compresses the reply.
     const sent = (request.headers.get('If-None-Match') ?? '').split(',').map((t) => t.trim().replace(/^W\//, ''))
     if (sent.includes(etag)) return new Response(null, { status: 304, headers: cache })
-    const { results } = await db.prepare("SELECT kind, id, data FROM draft_data WHERE kind IN ('hero', 'link', 'draft')").all<{ kind: string; id: string; data: string }>()
-    const state: { meta: Record<string, unknown>; links: Record<string, unknown>; draft: unknown; drafts: Record<string, unknown> } = { meta: {}, links: {}, draft: null, drafts: {} }
+    const { results } = await db.prepare("SELECT kind, id, data FROM draft_data WHERE kind IN ('hero', 'link', 'draft', 'saved')").all<{ kind: string; id: string; data: string }>()
+    const state: { meta: Record<string, unknown>; links: Record<string, unknown>; draft: unknown; drafts: Record<string, unknown>; saved: Record<string, unknown> } = { meta: {}, links: {}, draft: null, drafts: {}, saved: {} }
     for (const r of results) {
       let v: unknown
       try { v = JSON.parse(r.data) } catch { continue }
       if (r.kind === 'hero') state.meta[r.id] = v
       else if (r.kind === 'link') state.links[r.id] = v
+      else if (r.kind === 'saved') state.saved[r.id] = v
       else if (r.id === '') state.draft = v
       else state.drafts[r.id] = v
     }
@@ -96,10 +99,10 @@ export async function handleDraft(request: Request, db: D1Database, parts: strin
     return reply(204)
   }
 
-  if ((what === 'heroes' || what === 'links') && parts.length === 4) {
+  if ((what === 'heroes' || what === 'links' || what === 'saved') && parts.length === 4) {
     const id = decodeURIComponent(rawId)
     if (!ID.test(id)) return reply(400, { error: 'Bad id.' })
-    const kind = what === 'heroes' ? 'hero' : 'link'
+    const kind = what === 'heroes' ? 'hero' : what === 'links' ? 'link' : 'saved'
     if (method === 'PUT') {
       const body = await readObject(request)
       if (typeof body === 'string') return reply(400, { error: body })
@@ -108,7 +111,7 @@ export async function handleDraft(request: Request, db: D1Database, parts: strin
       await bumpRev(db)
       return reply(204)
     }
-    if (method === 'DELETE' && kind === 'link') {
+    if (method === 'DELETE' && (kind === 'link' || kind === 'saved')) {
       await db.prepare('DELETE FROM draft_data WHERE kind = ? AND id = ?').bind(kind, id).run()
       await bumpRev(db)
       return reply(204)

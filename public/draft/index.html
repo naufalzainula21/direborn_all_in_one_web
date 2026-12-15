@@ -220,6 +220,17 @@ body:has(#v-draft.cur) main{max-width:1840px}
 .simrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}.simrow>span{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;min-width:92px}
 .simteams{display:flex;flex-wrap:wrap;gap:6px}.simteams .chip small{color:var(--mut);font-weight:600;margin-left:4px}
 .simteams select{min-height:34px;font-size:13px;padding:4px 8px;border-radius:10px}
+.savebtn{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent);font-weight:800}
+#savedN{color:var(--mut);font-weight:600}
+.savepanel{background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin:0 0 12px}
+.savepanel h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:10px}.savepanel h3 .chip{margin-left:auto}
+.saveform{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.saveform input{flex:1 1 280px;min-height:38px}
+.savepanel .primary{min-height:38px;padding:4px 18px;background:var(--ok);border-color:var(--ok);color:#fff;font-weight:800;border-radius:10px}
+.svrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.svrow b{font-size:14px}.svrow .meta{font-size:12px;color:var(--mut)}
+.svlu{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:4px}.svlu span{display:flex;gap:3px}.svlu .pt{width:40px}
+.svlu .u .pt{box-shadow:0 0 0 2px var(--us)}.svlu .t .pt{box-shadow:0 0 0 2px var(--them)}
+.svact{display:flex;gap:6px}.svact .chip{min-height:30px;padding:2px 10px;font-size:12px}
 .simpanel .primary{min-height:38px;padding:4px 18px;background:var(--us);border-color:var(--us);color:#fff;font-weight:800;border-radius:10px}
 #cmBoards button.sim{color:var(--them)}#cmBoards button.sim.on{background:var(--them);color:#fff}
 .cmtitle{font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;font-size:clamp(18px,1.7vw,24px);letter-spacing:.02em}
@@ -410,7 +421,8 @@ body:has(#v-draft.cur) main{max-width:1840px}
       <aside class="tips" id="tips" aria-label="Draft tips"></aside>
       <div class="cmleft">
         <div class="bar"><input type="search" id="dq" placeholder="Just start typing a hero name · Enter places the first match" aria-label="Search heroes in draft">
-          <button id="undo" class="chip">Undo</button><button id="reset" class="chip">Reset</button></div>
+          <button id="undo" class="chip">Undo</button><button id="reset" class="chip">Reset</button><button id="saveOpen" class="chip savebtn">Save</button><button id="savedOpen" class="chip">Saved <span id="savedN"></span></button></div>
+        <div class="savepanel" id="savePanel" hidden></div>
         <div class="nonames" id="dwall"></div>
       </div>
       <aside class="cmord" aria-label="Draft order"><div class="cmcols" id="cmCols"></div>
@@ -451,7 +463,7 @@ const $=id=>document.getElementById(id);
 const emptyDraft=()=>({us:{picks:[],bans:[]},them:{picks:[],bans:[]},enemy:"",log:[],side:"",first:""});
 const arr=(x,n)=>Array.isArray(x)?x.filter(v=>typeof v==="string").slice(0,n):[];
 const normDraft=d=>d&&d.us&&d.them?{us:{picks:arr(d.us.picks,5),bans:arr(d.us.bans,7)},them:{picks:arr(d.them.picks,5),bans:arr(d.them.bans,7)},enemy:typeof d.enemy==="string"?d.enemy:"",log:arr(d.log,30),side:d.side==="radiant"||d.side==="dire"?d.side:"",first:d.first==="us"||d.first==="them"?d.first:""}:emptyDraft();
-let S={meta:{},links:{},draft:emptyDraft(),boards:{}},db=null,local=false,sel=null,mode="us-picks",need=0,sheetOk=false;
+let S={meta:{},links:{},draft:emptyDraft(),boards:{},saved:{}},db=null,local=false,sel=null,mode="us-picks",need=0,sheetOk=false;
 document.documentElement.style.setProperty("--sheet",`url(${SHEET.url})`);
 {const im=new Image();im.onload=()=>{sheetOk=true;refresh()};im.src=SHEET.url}
 
@@ -482,7 +494,7 @@ let toastT;function toast(t){const e=$("toast");e.textContent=t;e.classList.add(
 function note(t){const n=$("nb");n.textContent=t;n.style.display=t?"block":"none"}
 function onWriteErr(e){if(e&&e.code==="invalid_argument")note("You can view this board but not edit it. Ask the owner to invite you as an Editor.");else toast("Could not save. Try again.")}
 function saveLocal(){try{localStorage.setItem("direborn",JSON.stringify(S))}catch(e){}}
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem("direborn")||"null");if(d){S.meta=d.meta||{};S.links=d.links||{};const b=d.boards||{};for(const n of BOARDS)S.boards[n]=normDraft(b[n]||(n===1?d.draft:null));S.draft=S.boards[BOARD]}}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem("direborn")||"null");if(d){S.meta=d.meta||{};S.links=d.links||{};S.saved=d.saved||{};const b=d.boards||{};for(const n of BOARDS)S.boards[n]=normDraft(b[n]||(n===1?d.draft:null));S.draft=S.boards[BOARD]}}catch(e){}}
 /* Storage: one backend at a time. "db" inside Claude Artifacts, "api" on your own server (see server.js), else this browser only. */
 let BE=null;
 async function write(fn){if(local)return saveLocal();try{await fn()}catch(e){onWriteErr(e)}}
@@ -630,6 +642,32 @@ function aiChoose(st){const tp=SIM.team,g=tp.games,u=used(),us=S.draft.us.picks,
     ranked.push([id,s])}
   ranked.sort((a,b)=>b[1]-a[1]);const top=ranked.slice(0,4),w=top.map(([,s])=>Math.exp((s-top[0][1])/12)),sum=w.reduce((a,b)=>a+b,0);
   let r=Math.random()*sum;for(let i=0;i<top.length;i++){r-=w[i];if(r<=0)return top[i][0]}return top[0]&&top[0][0]}
+/* ---------- Saved drafts: named copies of a board (or a Play vs AI result), shared with the team ---------- */
+let PANEL="";
+const savedList=()=>Object.entries(S.saved||{}).filter(([,v])=>v&&v.draft).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+const loadTarget=()=>BOARD==="sim"?1:BOARD;
+function defaultSaveName(){const d=S.draft,when=new Date().toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  return `${BOARD==="sim"&&SIM?"AI ":""}vs ${d.enemy||"Enemy"} · ${when}`}
+function lineupHTML(d){const row=(t,c)=>`<span class="${c}" title="${esc(t==="us"?"Direborn":(d.enemy||"Enemy"))}">${d[t].picks.map(id=>H.get(id)?pt(H.get(id)):"").join("")}</span>`;
+  return `<div class="svlu">${row("us","u")}${row("them","t")}</div>`}
+function renderPanel(){const P=$("savePanel");if(!P)return;P.hidden=!PANEL;if(!PANEL)return;
+  if(PANEL==="save"){const f=boardFill(S.draft);P.innerHTML=`<h3>Save this draft<button class="chip" data-panel="">Close</button></h3>
+    ${f?`<div class="saveform"><input id="saveName" maxlength="80" value="${esc(defaultSaveName())}" aria-label="Name for this draft"><button class="primary" id="saveDo">Save</button></div>
+    <p class="kbd" style="margin:6px 0 0">Saves a copy (${f}/24 steps) that everyone can open from Saved. The board itself keeps working as before.</p>`:'<p class="empty">This board is empty. Draft something first.</p>'}`;
+    const i=$("saveName");if(i){i.focus();i.select()}return}
+  const L=savedList(),tg=loadTarget();
+  P.innerHTML=`<h3>Saved drafts <span class="kbd">${L.length}</span><button class="chip" data-panel="">Close</button></h3>
+    ${L.length?L.map(([id,v])=>`<div class="svrow"><div><b>${esc(v.name||"Draft")}</b> <span class="meta">${v.at?new Date(v.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""} · ${boardFill(normDraft(v.draft))}/24${v.ai?` · vs AI ${esc(v.ai)}`:""}</span>${lineupHTML(normDraft(v.draft))}</div>
+      <div class="svact"><button class="chip" data-svload="${esc(id)}">Load into Draft ${tg}</button><button class="chip" data-svdel="${esc(id)}">Delete</button></div></div>`).join("")
+    :'<p class="empty">Nothing saved yet. Use Save to keep a draft you want to come back to.</p>'}`}
+function doSave(){const name=($("saveName")?.value||"").trim()||defaultSaveName(),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    v={name:name.slice(0,80),at:Date.now(),draft:JSON.parse(JSON.stringify(S.draft)),...(BOARD==="sim"&&SIM?{ai:SIM.team.name}:{})};
+  S.saved={...S.saved,[id]:v};PANEL="";renderDraft();toast(`Saved: ${v.name}`);write(()=>BE.save(id,v))}
+function loadSaved(id,btn){const v=S.saved[id];if(!v)return;const n=loadTarget(),tg=n===BOARD?S.draft:S.boards[n];
+  if(boardFill(tg||emptyDraft())&&!btn.dataset.sure){btn.dataset.sure=1;btn.textContent=`Replace Draft ${n}?`;setTimeout(()=>{if(btn.isConnected&&btn.dataset.sure){delete btn.dataset.sure;btn.textContent=`Load into Draft ${n}`}},3000);return}
+  if(BOARD==="sim")endSim();if(BOARD!==n)setBoard(n);S.draft=normDraft(JSON.parse(JSON.stringify(v.draft)));REP=null;PANEL="";putDraft();toast(`Loaded into Draft ${n}: ${v.name}`)}
+function delSaved(id,btn){if(!btn.dataset.sure){btn.dataset.sure=1;btn.textContent="Sure?";setTimeout(()=>{if(btn.isConnected&&btn.dataset.sure){delete btn.dataset.sure;btn.textContent="Delete"}},3000);return}
+  const x={...S.saved};delete x[id];S.saved=x;renderDraft();write(()=>BE.unsave(id))}
 let REP=null; /* a filled slot chosen for swapping: {team,kind,idx} */
 const teamName=t=>t==="us"?"Direborn":(S.draft.enemy||"Enemy");
 function place(id){if(!H.has(id))return;
@@ -670,7 +708,7 @@ const sgHTML=(l,emp,ban,off=0)=>l.length?l.map((x,i)=>`<button class="sg" data-h
 function renderDraft(){const d=S.draft;if(document.activeElement!==$("enemy"))$("enemy").value=d.enemy||"";
   if(REP&&!d[REP.team][REP.kind][REP.idx])REP=null;
   $("cmBoards").innerHTML=boardsHTML();if(!$("cmCopy").querySelector("[data-sure]"))$("cmCopy").innerHTML=copyHTML();
-  $("cmTitle").innerHTML=cmTitle();
+  $("cmTitle").innerHTML=cmTitle();$("savedN").textContent=savedList().length||"";if(PANEL==="saved")renderPanel();
   $("cmSide").innerHTML=[["radiant","Radiant"],["dire","Dire"]].map(([v,t])=>`<button class="${d.side===v?"on":""}" data-cmside="${v}" aria-pressed="${d.side===v}">${t}</button>`).join("");
   $("cmFirst").innerHTML=[["us","Direborn"],["them",d.enemy||"Enemy"]].map(([v,t])=>`<button class="${d.first===v?"on":""}" data-cmfirst="${v}" aria-pressed="${d.first===v}">${esc(t)}</button>`).join("");
   $("cmCols").innerHTML=cmColHTML("radiant")+cmColHTML("dire");
@@ -824,6 +862,12 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.dataset.ed){const L=S.links[t.dataset.ed],a=IN.a;if(!L)return;IN.edit=t.dataset.ed;IN.b=L.a===a?L.b:L.a;IN.k=L.type==="counter"?(L.a===a?"counters":"counteredBy"):L.type;IN.r=Math.min(3,Math.max(1,+L.rating||2));IN.note=L.note||"";renderInput();$("editor").scrollIntoView({behavior:"smooth",block:"start"});return}
   if(t.dataset.del){if(t.dataset.sure)delLink(t.dataset.del);else{t.dataset.sure=1;t.textContent="Sure?";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent="Delete"}},3000)}return}
   if(t.dataset.board){setBoard(t.dataset.board==="sim"?"sim":+t.dataset.board);return}
+  if(t.id==="saveOpen"){PANEL=PANEL==="save"?"":"save";renderPanel();return}
+  if(t.id==="savedOpen"){PANEL=PANEL==="saved"?"":"saved";renderPanel();return}
+  if(t.dataset.panel!==undefined&&t.closest("#savePanel")){PANEL="";renderPanel();return}
+  if(t.id==="saveDo"){doSave();return}
+  if(t.dataset.svload){loadSaved(t.dataset.svload,t);return}
+  if(t.dataset.svdel){delSaved(t.dataset.svdel,t);return}
   if(t.id==="simOpen"){openSim();return}
   if(t.id==="simCancel"){$("simPanel").hidden=true;return}
   if(t.id==="simStart"){startSim();return}
@@ -858,6 +902,7 @@ let enT;$("enemy").addEventListener("input",e=>{clearTimeout(enT);enT=setTimeout
 
 $("editor").addEventListener("focusout",()=>setTimeout(()=>{if(edHeld&&!$("editor").contains(document.activeElement))renderInput()},0));
 $("editor").addEventListener("input",e=>{if(e.target.id==="inNote")IN.note=e.target.value.slice(0,500)});
+document.addEventListener("keydown",e=>{if(e.target.id==="saveName"&&e.key==="Enter"){e.preventDefault();doSave()}});
 $("editor").addEventListener("keydown",e=>{if(e.target.id==="inNote"&&e.key==="Enter"){e.preventDefault();e.target.blur();saveEntry()}});
 $("iq2").addEventListener("input",renderPicker);
 $("q").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=e.target.value.trim().toLowerCase();if(!q)return;
@@ -973,16 +1018,16 @@ refresh();
 function sync(cls,t){const s=$("sync");s.className="sync "+cls;s.lastElementChild.textContent=t}
 function goLocal(msg){local=true;loadLocal();refresh();sync("bad","This browser only");if(msg!==false)note(msg||"Team sync is not set up here, so changes are saved in this browser only.")}
 function apiBackend(base){const u=p=>base.replace(/\/$/,"")+p,j=(m,p,b)=>fetch(u(p),{method:m,headers:{"Content-Type":"application/json"},body:b===undefined?undefined:JSON.stringify(b)}).then(r=>{if(!r.ok)throw{code:r.status===401||r.status===403?"invalid_argument":"unavailable"};return r.status===204?null:r.json()});
-  return{meta:(id,d)=>j("PUT","/heroes/"+encodeURIComponent(id),d),link:(id,d)=>j("PUT","/links/"+encodeURIComponent(id),d),del:id=>j("DELETE","/links/"+encodeURIComponent(id)),draft:(d,b)=>j("PUT",b>1?"/draft/"+b:"/draft",d),state:()=>j("GET","/state")}}
+  return{meta:(id,d)=>j("PUT","/heroes/"+encodeURIComponent(id),d),link:(id,d)=>j("PUT","/links/"+encodeURIComponent(id),d),del:id=>j("DELETE","/links/"+encodeURIComponent(id)),save:(id,d)=>j("PUT","/saved/"+encodeURIComponent(id),d),unsave:id=>j("DELETE","/saved/"+encodeURIComponent(id)),draft:(d,b)=>j("PUT",b>1?"/draft/"+b:"/draft",d),state:()=>j("GET","/state")}}
 async function startApi(base){BE=apiBackend(base);let last="";
   const pull=async()=>{try{const st=await BE.state(),k=JSON.stringify(st);sync("ok","Live with team");if(k===last)return;last=k;
-      S.meta=st.meta&&typeof st.meta==="object"?st.meta:{};const L={};for(const[i,x]of Object.entries(st.links||{}))if(x&&typeof x.a==="string"&&typeof x.b==="string")L[i]=x;S.links=L;const ds=st.drafts||{};for(const n of BOARDS)if(!(dBusy&&n===BOARD))S.boards[n]=normDraft(n===1?st.draft:ds[n]);S.draft=S.boards[BOARD];refresh()}
+      S.meta=st.meta&&typeof st.meta==="object"?st.meta:{};const L={};for(const[i,x]of Object.entries(st.links||{}))if(x&&typeof x.a==="string"&&typeof x.b==="string")L[i]=x;S.links=L;S.saved=st.saved&&typeof st.saved==="object"?st.saved:{};const ds=st.drafts||{};for(const n of BOARDS)if(!(dBusy&&n===BOARD))S.boards[n]=normDraft(n===1?st.draft:ds[n]);S.draft=S.boards[BOARD];refresh()}
     catch(e){sync("bad","Can't reach team server")}};
   await pull();setInterval(()=>{if(!document.hidden)pull()},(window.DIREBORN_CONFIG&&+DIREBORN_CONFIG.pollMs)||3000)}
 (async()=>{try{const cfg=window.DIREBORN_CONFIG||{};
   if(cfg.api)return startApi(cfg.api);
   if(!window.claude?.use)return goLocal(cfg.localNote);db=await claude.use("db");if(!db)return goLocal();
-  BE={meta:(id,d)=>db.collection("heroes").doc(id).set(d),link:(id,d)=>db.collection("links").doc(id).set(d),del:id=>db.collection("links").doc(id).delete(),draft:(d,b)=>db.doc(b>1?"draft/live"+b:"draft/live").set(d)};
+  BE={meta:(id,d)=>db.collection("heroes").doc(id).set(d),link:(id,d)=>db.collection("links").doc(id).set(d),del:id=>db.collection("links").doc(id).delete(),save:(id,d)=>db.collection("saved").doc(id).set(d),unsave:id=>db.collection("saved").doc(id).delete(),draft:(d,b)=>db.doc(b>1?"draft/live"+b:"draft/live").set(d)};
   const usr=await claude.use("user").catch(()=>null);
   if(usr?.can){try{if(await usr.can("data.write")===false)note("You can view this board but not edit it. Ask the owner to invite you as an Editor.")}catch(e){}}
   let fresh=0;const tm=setTimeout(()=>sync("bad","Can't reach team data yet"),10000);
