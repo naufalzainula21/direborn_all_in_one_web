@@ -226,7 +226,7 @@ body:has(#v-draft.cur) main{max-width:1840px}
 .savepanel h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:10px}.savepanel h3 .chip{margin-left:auto}
 .saveform{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.saveform input{flex:1 1 280px;min-height:38px}
 .savepanel .primary{min-height:38px;padding:4px 18px;background:var(--ok);border-color:var(--ok);color:#fff;font-weight:800;border-radius:10px}
-.svrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.svrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
 .svrow b{font-size:14px}.svrow .meta{font-size:12px;color:var(--mut)}
 .svlu{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:4px}.svlu span{display:flex;gap:3px}.svlu .pt{width:40px}
 .svlu .u .pt{box-shadow:0 0 0 2px var(--us)}.svlu .t .pt{box-shadow:0 0 0 2px var(--them)}
@@ -243,6 +243,15 @@ body:has(#v-draft.cur) main{max-width:1840px}
 .svpen{min-height:24px;padding:0 8px;font-size:11px;margin:0 6px}
 .svren{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}.svren input{min-height:32px;width:min(340px,60vw);font-size:14px}.svren .chip{min-height:30px;padding:2px 10px;font-size:12px}
 .primary-s{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:800}
+.svdr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 22px;margin-top:8px}
+.svt{--tc:var(--us)}.svt.them{--tc:var(--them)}
+.svh{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:12px;color:var(--mut);margin-bottom:5px}.svh b{color:var(--tc);font-size:13px;text-transform:uppercase;letter-spacing:.03em}
+.svh span::before{content:"|";margin-right:8px;color:var(--line)}
+.svpk,.svbn{display:flex;flex-wrap:wrap;gap:4px}.svbn{margin-top:4px}
+.svs{position:relative;display:block;line-height:0}.svpk .pt{width:64px;box-shadow:0 0 0 2px var(--tc)}.svbn .pt{width:38px;filter:grayscale(1) brightness(.75)}
+.svs i{position:absolute;left:2px;bottom:2px;font-style:normal;font-size:10px;font-weight:800;line-height:1;padding:2px 3px;border-radius:3px;background:var(--tc);color:#fff}
+.svbn .svs i{background:#000a;font-size:9px}
+@media(max-width:700px){.svdr{grid-template-columns:minmax(0,1fr)}}
 .svact{display:flex;gap:6px}.svact .chip{min-height:30px;padding:2px 10px;font-size:12px}
 .simpanel .primary{min-height:38px;padding:4px 18px;background:var(--us);border-color:var(--us);color:#fff;font-weight:800;border-radius:10px}
 #cmBoards button.sim{color:var(--them)}#cmBoards button.sim.on{background:var(--them);color:#fff}
@@ -306,6 +315,8 @@ body:has(#v-draft.cur) main{max-width:1840px}
 @media(max-width:1600px){.cmlay{grid-template-columns:330px minmax(0,1fr) 230px;gap:14px}#dwall{--tw:52px;gap:6px 18px}.tips .sg{grid-template-columns:16px 52px minmax(0,1fr) auto}.tips .sg .pt{width:52px}
   .cbg .tm b{width:76px}.lu .pt{width:32px}}
 @media(max-width:1150px){.cmlay{grid-template-columns:minmax(0,1fr) 230px}.tips{grid-column:1/-1;order:3;position:static;max-height:none}}
+@media(max-width:1000px){.cmlay{grid-template-columns:minmax(0,1fr)}.cmord{order:-1}.tips{order:3}}
+@media(max-width:700px){.svrow{grid-template-columns:minmax(0,1fr)}.svact{order:-1}.svpk .pt{width:52px}}
 /* draft history */
 .hlay{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start;margin-top:10px}
 .hside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--toph,118px) + 12px)}
@@ -596,7 +607,7 @@ const CAP={picks:5,bans:7};
 const other=t=>t==="us"?"them":"us";
 const used=()=>new Set([...S.draft.us.picks,...S.draft.us.bans,...S.draft.them.picks,...S.draft.them.bans]);
 /* The 24 steps: n (1–24), who ("F"/"S"), team ("us"/"them", once first pick is set), kind, idx within that team's row. */
-function cmSteps(){const f=S.draft.first,c={};return Array.from({length:24},(_,i)=>{const who=CM_ORDER[2*i],kind=CM_ORDER[2*i+1]==="p"?"picks":"bans",team=f?(who==="F"?f:other(f)):"",key=who+kind,idx=c[key]=(c[key]??-1)+1;return{n:i+1,who,team,kind,idx}})}
+function cmSteps(d=S.draft){const f=d.first,c={};return Array.from({length:24},(_,i)=>{const who=CM_ORDER[2*i],kind=CM_ORDER[2*i+1]==="p"?"picks":"bans",team=f?(who==="F"?f:other(f)):"",key=who+kind,idx=c[key]=(c[key]??-1)+1;return{n:i+1,who,team,kind,idx}})}
 const cmReady=()=>!!(S.draft.side&&S.draft.first);
 const filled=st=>st.team&&!!S.draft[st.team][st.kind][st.idx];
 const cmNext=()=>cmReady()?cmSteps().find(st=>!filled(st))||null:null;
@@ -661,8 +672,15 @@ const savedList=()=>Object.entries(S.saved||{}).filter(([,v])=>v&&v.draft).sort(
 const loadTarget=()=>BOARD==="sim"?1:BOARD;
 function defaultSaveName(){const d=S.draft,when=new Date().toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
   return `${BOARD==="sim"&&SIM?"AI ":""}vs ${d.enemy||"Enemy"} · ${when}`}
-function lineupHTML(d){const row=(t,c)=>`<span class="${c}" title="${esc(t==="us"?"Direborn":(d.enemy||"Enemy"))}">${d[t].picks.map(id=>H.get(id)?pt(H.get(id)):"").join("")}</span>`;
-  return `<div class="svlu">${row("us","u")}${row("them","t")}</div>`}
+/* Saved draft card, like a match summary: per team its name, side, 1st pick, then picks and bans with their step numbers. */
+function lineupHTML(d){const st=d.first?cmSteps(d):null;
+  const slots=(t,k)=>d[t][k].map((id,i)=>{const n=st?(st.find(x=>x.team===t&&x.kind===k&&x.idx===i)||{}).n:"";return [n,id]});
+  const team=t=>{const side=d.side?(t==="us"?d.side:(d.side==="radiant"?"dire":"radiant")):"",
+      tag=(n,id)=>H.get(id)?`<span class="svs" title="${esc(nm(id))}${n?` · step ${n}`:""}">${pt(H.get(id))}${n?`<i>${n}</i>`:""}</span>`:"";
+    return `<div class="svt ${t}"><div class="svh"><b>${esc(t==="us"?"Direborn":(d.enemy||"Enemy"))}</b>${side?`<span>${side==="radiant"?"Radiant":"Dire"}</span>`:""}${d.first===t?"<span>1st Pick</span>":""}</div>
+      <div class="svpk">${slots(t,"picks").map(([n,id])=>tag(n,id)).join("")||'<span class="kbd">No picks</span>'}</div>
+      <div class="svbn">${slots(t,"bans").map(([n,id])=>tag(n,id)).join("")}</div></div>`};
+  return `<div class="svdr">${team("us")}${team("them")}</div>`}
 function renderPanel(){const P=$("savePanel");if(!P)return;P.hidden=!PANEL;if(!PANEL)return;
   if(PANEL==="save"){const f=boardFill(S.draft);P.innerHTML=`<h3>Save this draft<button class="chip" data-panel="">Close</button></h3>
     ${f?`<div class="saveform"><input id="saveName" maxlength="80" value="${esc(defaultSaveName())}" aria-label="Name for this draft"><button class="primary" id="saveDo">Save</button></div>
