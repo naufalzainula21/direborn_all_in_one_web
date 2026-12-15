@@ -230,6 +230,10 @@ body:has(#v-draft.cur) main{max-width:1840px}
 .svrow b{font-size:14px}.svrow .meta{font-size:12px;color:var(--mut)}
 .svlu{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:4px}.svlu span{display:flex;gap:3px}.svlu .pt{width:40px}
 .svlu .u .pt{box-shadow:0 0 0 2px var(--us)}.svlu .t .pt{box-shadow:0 0 0 2px var(--them)}
+.svname{cursor:text}.svname:hover{text-decoration:underline dotted}
+.svpen{min-height:24px;padding:0 8px;font-size:11px;margin:0 6px}
+.svren{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}.svren input{min-height:32px;width:min(340px,60vw);font-size:14px}.svren .chip{min-height:30px;padding:2px 10px;font-size:12px}
+.primary-s{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:800}
 .svact{display:flex;gap:6px}.svact .chip{min-height:30px;padding:2px 10px;font-size:12px}
 .simpanel .primary{min-height:38px;padding:4px 18px;background:var(--us);border-color:var(--us);color:#fff;font-weight:800;border-radius:10px}
 #cmBoards button.sim{color:var(--them)}#cmBoards button.sim.on{background:var(--them);color:#fff}
@@ -643,7 +647,7 @@ function aiChoose(st){const tp=SIM.team,g=tp.games,u=used(),us=S.draft.us.picks,
   ranked.sort((a,b)=>b[1]-a[1]);const top=ranked.slice(0,4),w=top.map(([,s])=>Math.exp((s-top[0][1])/12)),sum=w.reduce((a,b)=>a+b,0);
   let r=Math.random()*sum;for(let i=0;i<top.length;i++){r-=w[i];if(r<=0)return top[i][0]}return top[0]&&top[0][0]}
 /* ---------- Saved drafts: named copies of a board (or a Play vs AI result), shared with the team ---------- */
-let PANEL="";
+let PANEL="",RENAME="";
 const savedList=()=>Object.entries(S.saved||{}).filter(([,v])=>v&&v.draft).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
 const loadTarget=()=>BOARD==="sim"?1:BOARD;
 function defaultSaveName(){const d=S.draft,when=new Date().toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
@@ -657,7 +661,8 @@ function renderPanel(){const P=$("savePanel");if(!P)return;P.hidden=!PANEL;if(!P
     const i=$("saveName");if(i){i.focus();i.select()}return}
   const L=savedList(),tg=loadTarget();
   P.innerHTML=`<h3>Saved drafts <span class="kbd">${L.length}</span><button class="chip" data-panel="">Close</button></h3>
-    ${L.length?L.map(([id,v])=>`<div class="svrow"><div><b>${esc(v.name||"Draft")}</b> <span class="meta">${v.at?new Date(v.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""} · ${boardFill(normDraft(v.draft))}/24${v.ai?` · vs AI ${esc(v.ai)}`:""}</span>${lineupHTML(normDraft(v.draft))}</div>
+    ${L.length?L.map(([id,v])=>`<div class="svrow"><div>${RENAME===id?`<span class="svren"><input id="svName" data-svid="${esc(id)}" maxlength="80" value="${esc(v.name||"")}" aria-label="New name"><button class="chip primary-s" data-svok="${esc(id)}">Save name</button><button class="chip" data-svcancel="1">Cancel</button></span>`
+      :`<b class="svname" data-svren="${esc(id)}" title="Click to rename">${esc(v.name||"Draft")}</b><button class="chip svpen" data-svren="${esc(id)}" aria-label="Rename ${esc(v.name||"draft")}">Rename</button>`} <span class="meta">${v.at?new Date(v.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""} · ${boardFill(normDraft(v.draft))}/24${v.ai?` · vs AI ${esc(v.ai)}`:""}</span>${lineupHTML(normDraft(v.draft))}</div>
       <div class="svact"><button class="chip" data-svload="${esc(id)}">Load into Draft ${tg}</button><button class="chip" data-svdel="${esc(id)}">Delete</button></div></div>`).join("")
     :'<p class="empty">Nothing saved yet. Use Save to keep a draft you want to come back to.</p>'}`}
 function doSave(){const name=($("saveName")?.value||"").trim()||defaultSaveName(),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),
@@ -666,6 +671,8 @@ function doSave(){const name=($("saveName")?.value||"").trim()||defaultSaveName(
 function loadSaved(id,btn){const v=S.saved[id];if(!v)return;const n=loadTarget(),tg=n===BOARD?S.draft:S.boards[n];
   if(boardFill(tg||emptyDraft())&&!btn.dataset.sure){btn.dataset.sure=1;btn.textContent=`Replace Draft ${n}?`;setTimeout(()=>{if(btn.isConnected&&btn.dataset.sure){delete btn.dataset.sure;btn.textContent=`Load into Draft ${n}`}},3000);return}
   if(BOARD==="sim")endSim();if(BOARD!==n)setBoard(n);S.draft=normDraft(JSON.parse(JSON.stringify(v.draft)));REP=null;PANEL="";putDraft();toast(`Loaded into Draft ${n}: ${v.name}`)}
+function renameSaved(id){const i=$("svName"),v=S.saved[id];if(!i||!v)return;const name=i.value.trim();RENAME="";
+  if(!name||name===v.name){renderPanel();return}const nv={...v,name:name.slice(0,80)};S.saved={...S.saved,[id]:nv};renderPanel();toast(`Renamed: ${nv.name}`);write(()=>BE.save(id,nv))}
 function delSaved(id,btn){if(!btn.dataset.sure){btn.dataset.sure=1;btn.textContent="Sure?";setTimeout(()=>{if(btn.isConnected&&btn.dataset.sure){delete btn.dataset.sure;btn.textContent="Delete"}},3000);return}
   const x={...S.saved};delete x[id];S.saved=x;renderDraft();write(()=>BE.unsave(id))}
 let REP=null; /* a filled slot chosen for swapping: {team,kind,idx} */
@@ -708,7 +715,7 @@ const sgHTML=(l,emp,ban,off=0)=>l.length?l.map((x,i)=>`<button class="sg" data-h
 function renderDraft(){const d=S.draft;if(document.activeElement!==$("enemy"))$("enemy").value=d.enemy||"";
   if(REP&&!d[REP.team][REP.kind][REP.idx])REP=null;
   $("cmBoards").innerHTML=boardsHTML();if(!$("cmCopy").querySelector("[data-sure]"))$("cmCopy").innerHTML=copyHTML();
-  $("cmTitle").innerHTML=cmTitle();$("savedN").textContent=savedList().length||"";if(PANEL==="saved")renderPanel();
+  $("cmTitle").innerHTML=cmTitle();$("savedN").textContent=savedList().length||"";if(PANEL==="saved"&&!RENAME)renderPanel();
   $("cmSide").innerHTML=[["radiant","Radiant"],["dire","Dire"]].map(([v,t])=>`<button class="${d.side===v?"on":""}" data-cmside="${v}" aria-pressed="${d.side===v}">${t}</button>`).join("");
   $("cmFirst").innerHTML=[["us","Direborn"],["them",d.enemy||"Enemy"]].map(([v,t])=>`<button class="${d.first===v?"on":""}" data-cmfirst="${v}" aria-pressed="${d.first===v}">${esc(t)}</button>`).join("");
   $("cmCols").innerHTML=cmColHTML("radiant")+cmColHTML("dire");
@@ -864,8 +871,11 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.dataset.board){setBoard(t.dataset.board==="sim"?"sim":+t.dataset.board);return}
   if(t.id==="saveOpen"){PANEL=PANEL==="save"?"":"save";renderPanel();return}
   if(t.id==="savedOpen"){PANEL=PANEL==="saved"?"":"saved";renderPanel();return}
-  if(t.dataset.panel!==undefined&&t.closest("#savePanel")){PANEL="";renderPanel();return}
+  if(t.dataset.panel!==undefined&&t.closest("#savePanel")){PANEL="";RENAME="";renderPanel();return}
   if(t.id==="saveDo"){doSave();return}
+  if(t.dataset.svren){RENAME=t.dataset.svren;renderPanel();const i=$("svName");if(i){i.focus();i.select()}return}
+  if(t.dataset.svok){renameSaved(t.dataset.svok);return}
+  if(t.dataset.svcancel){RENAME="";renderPanel();return}
   if(t.dataset.svload){loadSaved(t.dataset.svload,t);return}
   if(t.dataset.svdel){delSaved(t.dataset.svdel,t);return}
   if(t.id==="simOpen"){openSim();return}
@@ -902,7 +912,8 @@ let enT;$("enemy").addEventListener("input",e=>{clearTimeout(enT);enT=setTimeout
 
 $("editor").addEventListener("focusout",()=>setTimeout(()=>{if(edHeld&&!$("editor").contains(document.activeElement))renderInput()},0));
 $("editor").addEventListener("input",e=>{if(e.target.id==="inNote")IN.note=e.target.value.slice(0,500)});
-document.addEventListener("keydown",e=>{if(e.target.id==="saveName"&&e.key==="Enter"){e.preventDefault();doSave()}});
+document.addEventListener("keydown",e=>{if(e.target.id==="saveName"&&e.key==="Enter"){e.preventDefault();doSave()}
+  if(e.target.id==="svName"){if(e.key==="Enter"){e.preventDefault();renameSaved(e.target.dataset.svid)}else if(e.key==="Escape"){RENAME="";renderPanel()}}});
 $("editor").addEventListener("keydown",e=>{if(e.target.id==="inNote"&&e.key==="Enter"){e.preventDefault();e.target.blur();saveEntry()}});
 $("iq2").addEventListener("input",renderPicker);
 $("q").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=e.target.value.trim().toLowerCase();if(!q)return;
