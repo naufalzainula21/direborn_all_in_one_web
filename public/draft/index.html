@@ -49,7 +49,7 @@ textarea{width:100%;min-height:76px;resize:vertical}
 .sb{position:sticky;top:var(--sh,65px);z-index:20;background:var(--hdr);border-bottom:1px solid var(--line)}
 .sb-in{padding:0 max(20px,calc((100% - 1120px) / 2 + 24px));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 18px;min-height:52px}
 .hopts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 14px;padding:10px 14px;background:var(--p1);border:1px solid var(--line);border-radius:var(--r)}
-.hopts .prosel{max-width:none;min-width:min(420px,100%)}
+.hopts .prosel{max-width:100%;min-width:min(240px,100%)}
 .hopt-l{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}.hopt-n{margin-left:auto}
 .sb-r{display:flex;align-items:center;justify-content:flex-end;gap:12px}
 .sb-t{justify-self:start;font-family:"Chakra Petch",system-ui,sans-serif;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
@@ -80,7 +80,9 @@ h1{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:6px 0 4px;letter-spa
 .srcsw button{min-height:30px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--mut);font-size:13px;font-weight:700;white-space:nowrap}
 .srcsw button.on{background:var(--p1);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 .prosel{min-height:36px;padding:4px 10px;font-size:13px;font-weight:700;border-radius:10px;max-width:240px}
-.srcsw button[data-src=our].on{color:var(--us)}.srcsw button[data-src=pro].on{color:var(--gold)}
+.srcsw button[data-src=our].on{color:var(--us)}.srcsw button[data-src=pro].on,.srcsw button[data-src=epl].on{color:var(--gold)}
+.eplby{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button.prow{width:100%;border:0;background:none;color:inherit;text-align:left;min-height:0;border-radius:8px}button.prow:hover{background:var(--p2)}
 .pline{font-size:13px;color:var(--mut);margin-top:8px}
 /* portraits */
 .pt{position:relative;display:block;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--well2);flex:none}
@@ -397,8 +399,9 @@ body:has(#v-draft.cur) main{max-width:1840px}
   <section class="view" id="v-heroes">
     <div class="hopts" role="group" aria-label="Hero data options">
       <span class="hopt-l">Data</span>
-      <div class="srcsw" id="srcsw" role="group" aria-label="Data source"><button type="button" data-src="our">Our data</button><button type="button" data-src="pro" id="srcPro">Pro data</button></div>
-      <select id="proSel" class="prosel" aria-label="Pro data tournament" hidden></select>
+      <div class="srcsw" id="srcsw" role="group" aria-label="Data source"><button type="button" data-src="our">Our data</button><button type="button" data-src="pro" id="srcPro">Tier 1</button><button type="button" data-src="epl" id="srcEpl">EPL</button></div>
+      <select id="proSel" class="prosel" aria-label="Tournament" hidden></select>
+      <select id="eplTeam" class="prosel" data-eplteam aria-label="EPL team" hidden></select>
       <span class="kbd hopt-n" id="hoptNote"></span>
     </div>
     <div class="dlay">
@@ -409,7 +412,7 @@ body:has(#v-draft.cur) main{max-width:1840px}
           <select id="fa" aria-label="Attribute" style="flex:1 1 120px"><option value="">All attributes</option><option value="str">Strength</option><option value="agi">Agility</option><option value="int">Intelligence</option><option value="uni">Universal</option></select>
           <select id="fr" aria-label="Role" style="flex:1 1 120px"><option value="">Any role</option><option value="1">Pos 1</option><option value="2">Pos 2</option><option value="3">Pos 3</option><option value="4">Pos 4</option><option value="5">Pos 5</option><option value="flex">Flex only</option><option value="nodata">No notes yet</option></select>
         </div>
-        <div class="kbd" style="margin-bottom:6px"><b>Enter</b> opens first match · green dot = team has notes</div>
+        <div class="kbd" style="margin-bottom:6px"><b>Enter</b> opens first match · green dot = team has notes<span id="wallNote"></span></div>
         <div class="pwall nonames" id="wall"></div>
       </div>
     </div>
@@ -456,7 +459,7 @@ body:has(#v-draft.cur) main{max-width:1840px}
 
   <section class="view" id="v-history">
     <h1>Draft <em>history</em></h1>
-    <p class="sub">Official drafts from OpenDota: every Direborn game, plus every team in EPL S21. Pick a team, a tournament, then a match.</p>
+    <p class="sub">Official drafts from OpenDota: every Direborn game, plus every team in EPL S19 to S21. Pick a team, a tournament, then a match.</p>
     <div class="hpick">
       <div class="hdd"><button class="hdd__btn" id="hTeamBtn" aria-expanded="false" aria-controls="hTeamPop"></button>
         <div class="hdd__pop" id="hTeamPop" hidden><div class="hsec">Pick a team</div><div class="hbox" id="hTeams" role="group" aria-label="Team"></div></div></div>
@@ -536,8 +539,9 @@ const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function wallHTML(list,opts={}){const q=(opts.q||"").trim().toLowerCase(),mt=opts.match||(h=>!q||h.name.toLowerCase().includes(q));const by={str:[],agi:[],int:[],uni:[]};for(const h of list)(by[h.attr]||by.uni).push(h);
   return Object.keys(by).filter(a=>by[a].length).map(a=>`<div class="grp"><h3><i style="background:${ATTR[a][1]}"></i>${ATTR[a][0]}<span>${by[a].length}</span></h3><div class="grid">${
     by[a].sort((x,y)=>x.name.localeCompare(y.name)).map(h=>`<button class="h${opts.sel?(opts.sel.a===h.id?" ma":opts.sel.b===h.id?" mb":""):h.id===sel&&!opts.draft?" sel":""}${opts.used?.has(h.id)?" used":""}${mt(h)?"":" dim"}" data-h="${esc(h.id)}" title="${esc(h.name)}" aria-label="${esc(h.name)}">${pt(h)}<span class="n">${esc(h.name)}</span>${!opts.draft&&hasData(h.id)?'<span class="dt"></span>':""}${h.flex?'<span class="fx">FLEX</span>':""}</button>`).join("")}</div></div>`).join("")||'<p class="empty">No heroes match.</p>'}
-function renderWall(){const q=$("q").value.trim().toLowerCase(),fa=$("fa").value,fr=$("fr").value;
-  const W=$("wall"),st=W.scrollTop;W.innerHTML=wallHTML([...H.values()],{match:h=>(!q||h.name.toLowerCase().includes(q))&&(!fa||h.attr===fa)&&(!fr||(fr==="flex"?h.flex:fr==="nodata"?!hasData(h.id):(h.roles||[]).includes(+fr)))});W.scrollTop=st;jump("wall",q)}
+function renderWall(){const q=$("q").value.trim().toLowerCase(),fa=$("fa").value,fr=$("fr").value,E=eplOn(),seen=h=>{const p=PRO.byDid.get(h.id);return!!p&&p.picks+p.bans>0};
+  $("wallNote").textContent=E?` · greyed out = not picked or banned ${PRO.team?"by "+PRO.team:"in "+PRO.short}`:"";
+  const W=$("wall"),st=W.scrollTop;W.innerHTML=wallHTML([...H.values()],{match:h=>(!q||h.name.toLowerCase().includes(q))&&(!fa||h.attr===fa)&&(!E||seen(h))&&(!fr||(fr==="flex"?h.flex:fr==="nodata"?!hasData(h.id):(E?proPos(h.id):h.roles||[]).includes(+fr)))});W.scrollTop=st;jump("wall",q)}
 function entHTML(e,edit=true,hot){const o=H.get(e.o);return `<div class="ent${hot?.has(e.o)?" hot":""}">${pt(o)}<div><span class="nm">${esc(o?.name)}</span>${pips(e.r)}</div>${edit?`<div class="acts"><button data-ed="${esc(e.lid)}">Edit</button><button data-del="${esc(e.lid)}">Delete</button></div>`:"<div></div>"}${e.note?`<div class="note">${esc(e.note)}</div>`:"<div></div>"}</div>`}
 const SECS=[["counters","Counters","Heroes this one beats"],["counteredBy","Countered by","Heroes that beat this one"],["synergy","Synergy","Heroes it works well with"],["combo","Combos","Spell or item combos"]];
 function secsHTML(id,edit,hot){const r=relOf(id);return SECS.map(([k,t,d])=>{const l=r.filter(e=>e.k===k).sort((a,b)=>(hot?hot.has(b.o)-hot.has(a.o):0)||b.r-a.r);
@@ -551,6 +555,7 @@ function rowsHTML(l,emp){return l.length?l.map((e,i)=>{const o=H.get(e.o),L=S.li
 function secHead(k,title,sub){const on=ADD.k===k;return `<div class="shd"><h2 class="ph2">${title}${sub?` <span class="mut" style="font-size:13px;font-weight:600">${sub}</span>`:""}</h2><button class="chip${on?" on":""}" data-hadd="${k}">${on?"Done":"+ Add"}</button></div>
   ${on?`<div class="addbar"><b>Click portraits on the right to add.</b>${k==="syn"?`<span class="seg">${["synergy","combo"].map(t=>`<button class="${ADD.t===t?"on":""}" data-hty="${t}">${t==="synergy"?"Synergy":"Combo"}</button>`).join("")}</span>`:""}</div>`:""}`}
 function renderDetail(){const d=$("hpage"),h=H.get(sel);$("wall").closest(".picker").classList.toggle("adding",!!(h&&ADD.k));
+  if(!h&&eplOn()){ADD.k=null;d.innerHTML=eplOverHTML();return}
   if(!h){ADD.k=null;d.innerHTML=`<h1>Hero <em>knowledge</em> base</h1><div class="sub">Pick a hero from the grid on the right to see its counters, matchups and synergies.</div><div class="panel ctempty"><h2>Choose a hero</h2><p class="mut">Click a portrait, or type a name and press Enter.</p></div>`;return}
   const r=relOf(h.id),srt=(a,b)=>b.r-a.r||nm(a.o).localeCompare(nm(b.o)),roles=h.roles||[];
   const by=r.filter(e=>e.k==="counteredBy").sort(srt),good=r.filter(e=>e.k==="counters").sort(srt),
@@ -654,7 +659,7 @@ function simTick(){if(BOARD!=="sim"||!SIM||SIM.timer||REP)return;const st=cmNext
 /* positions a hero can play: this team's own games first (25%+ of them), else the chosen Pro data */
 function aiPos(tp,id){const c=tp.pos.get(id);if(c){const t=Object.values(c).reduce((a,b)=>a+b,0),r=Object.entries(c).filter(([,v])=>v>=t*.25).map(([k])=>+k);if(r.length)return r}return proPos(id)}
 function openPos(tp,ids){const open=new Set([1,2,3,4,5]),ps=ids.map(id=>aiPos(tp,id)).sort((a,b)=>a.length-b.length);for(const p of ps){const f=p.find(x=>open.has(x));if(f)open.delete(f)}return open}
-function aiChoose(st){const tp=SIM.team,g=tp.games,u=used(),us=S.draft.us.picks,mine=S.draft.them.picks,pick=st.kind==="picks",
+function aiChoose(st){const PRO=PROC[LASTI.pro]||null,tp=SIM.team,g=tp.games,u=used(),us=S.draft.us.picks,mine=S.draft.them.picks,pick=st.kind==="picks",
     rate=(m,id)=>(m.get(id)||0)/g,rec=(m,k)=>{const x=m&&m.get(k);return x&&x.games>=2?(x.wins/x.games-.5)*100*Math.min(x.games,6)/6:0},
     open=pick?openPos(tp,mine):null,ranked=[];
   for(const id of H.keys()){if(u.has(id))continue;let s=0;const p=PRO&&PRO.byDid.get(id);
@@ -720,7 +725,7 @@ function cmColHTML(side){const d=S.draft,ready=cmReady(),nx=cmNext(),
       :`<span class="cms ${k}${ready&&nx&&nx.n===st.n?" nx":""}" aria-label="Step ${st.n}, ${st.kind==="picks"?"pick":"ban"}"><span class="num">${st.n}</span></span>`}).join("")}</div>`}
 function cmTitle(){const d=S.draft;if(!cmReady())return "Waiting for side and pick to be set…<div class=\"mut\" style=\"font-family:Inter,sans-serif;font-size:13px;font-weight:600;margin-top:2px\">Choose Direborn's side and who has first pick below</div>";
   if(REP){const id=d[REP.team][REP.kind][REP.idx];return `<span class="g">Swapping ${esc(nm(id))}</span>: choose a hero, or Esc to cancel`}
-  const st=cmNext();if(!st)return BOARD==="sim"?`Draft vs ${esc(SIM?SIM.team.name:"AI")} complete · check the Tier 1 tab`:"Draft complete";
+  const st=cmNext();if(!st)return BOARD==="sim"?`Draft vs ${esc(SIM?SIM.team.name:"AI")} complete · check the ${srcName()} tab`:"Draft complete";
   if(BOARD==="sim"&&st.team==="them")return `Step ${st.n} of 24 · <span class="t">${esc(teamName("them"))} is choosing a ${st.kind==="picks"?"pick":"ban"}…</span>`;
   return `Step ${st.n} of 24 · <span class="${st.team==="us"?"u":"t"}">${esc(teamName(st.team))} ${st.kind==="picks"?"pick":"ban"}</span>`}
 function score(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B=[];
@@ -736,7 +741,7 @@ const whyHTML=w=>`<div class="why">${w.map(([c,t])=>`<span class="${c}">${esc(t)
 /* Position tags. Our data: the roles the team set. Pro data: positions from the chosen Tier 1 games
    (every position with at least 25% of the hero's picks, the same rule the Pos filter uses there); the team's roles are not shown or changed. */
 const proPos=id=>{const p=PRO&&PRO.byDid.get(id);if(!p||!p.picks)return[];return(p.pos||[]).filter(x=>x.games>=Math.max(1,p.picks*.25)).map(x=>x.pos)};
-const tags=h=>SRC==="pro"&&PRO?proPos(h.id).map(r=>`<span class="tag pp" title="Tier 1 position (${esc(PRO.short||PRO.label)})">Pos ${r}</span>`).join("")
+const tags=h=>SRC==="pro"&&PRO?proPos(h.id).map(r=>`<span class="tag pp" title="${srcName()} position (${esc(PRO.short||PRO.label)})">Pos ${r}</span>`).join("")
   :`${h.flex?'<span class="tag g">FLEX</span>':""}${(h.roles||[]).map(r=>`<span class="tag">Pos ${r}</span>`).join("")}`;
 const sgHTML=(l,emp,ban,off=0)=>l.length?l.map((x,i)=>`<button class="sg" data-h="${esc(x.h.id)}"><span class="rk">${i+1+off}</span>${pt(x.h)}<span><b>${esc(x.h.name)}</b> ${tags(x.h)}${whyHTML(x.why)}</span><span class="sc${ban?" bad":""}">${x.s>0?"+":""}${x.s}</span></button>`).join(""):`<p class="empty">${emp}</p>`;
 function renderDraft(){const d=S.draft;if(document.activeElement!==$("enemy"))$("enemy").value=d.enemy||"";
@@ -758,14 +763,14 @@ function knowHTML(id,team){const h=H.get(id);if(!h)return"";const pro=SRC==="pro
       else if(e.k==="counters")bits.push([th.includes(e.o)?"p":"",`Counters ${nm(e.o)}${th.includes(e.o)?" (in draft)":""}`]);
       else bits.push([us.includes(e.o)?"p":"",`${e.k==="combo"?"Combo":"Synergy"} with ${nm(e.o)}${us.includes(e.o)?" (in draft)":""}`])}
     bits.sort((a,b)=>(b[0]?1:0)-(a[0]?1:0));if(!bits.length&&!nt)bits.push(["","No notes yet. Add some on the Input tab."])}
-  const ba=PRO&&bansAfter(id,used()),baTxt=ba&&ba.rows.length?`<div class="nt bafl"><span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||"Tier 1")}</span> then usually banned: ${ba.rows.slice(0,3).map(x=>`${esc(nm(x.id))} ${x.pct}%`).join(", ")}</div>`:"";
+  const ba=PRO&&bansAfter(id,used()),baTxt=ba&&ba.rows.length?`<div class="nt bafl"><span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||srcName())}</span> then usually banned: ${ba.rows.slice(0,3).map(x=>`${esc(nm(x.id))} ${x.pct}%`).join(", ")}</div>`:"";
   return `<div class="know ${team}">${pt(h)}<div><b>${esc(h.name)}<small>${esc(teamName(team))}</small></b>${nt?`<div class="nt">${esc(nt)}</div>`:""}${whyHTML(bits.slice(0,8))}${baTxt}</div></div>`}
 /* Summed over one side's picks: heroes the other team banned after picks like these, still open in this draft. */
 function expectBansHTML(team){const picks=S.draft[team].picks;if(!PRO||!PRO.after||!picks.length)return"";const u=used(),acc=new Map();
   for(const id of picks){const r=bansAfter(id,u);if(!r)continue;for(const x of r.rows){let a=acc.get(x.id);if(!a)acc.set(x.id,a={s:0,from:[]});a.s+=x.pct;a.from.push(`${nm(id)} ${x.pct}%`)}}
   const top=[...acc].sort((a,b)=>b[1].s-a[1].s).slice(0,5);if(!top.length)return"";
-  const us=team==="us",title=us?`Expect ${esc(teamName("them"))} to ban`:`Tier 1 teams answered picks like theirs by banning`;
-  return `<div class="expb ${team}"><h4>${title} <span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||"Tier 1")}</span></h4>
+  const us=team==="us",title=us?`Expect ${esc(teamName("them"))} to ban`:`${srcName()} teams answered picks like theirs by banning`;
+  return `<div class="expb ${team}"><h4>${title} <span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||srcName())}</span></h4>
     <p class="kbd" style="margin:0 0 4px">${us?"Banned by the other team after Direborn's picks in these games.":"Banned after the enemy's picks in these games. Click one to ban it."}</p>
     ${top.map(([b,a])=>`<div class="bafter${us?"":" clk"}"${us?"":` data-h="${esc(b)}" title="Put ${esc(nm(b))} in the next slot"`}>${pt(H.get(b))}<span class="bn">${esc(nm(b))}<small class="bfrom">after ${a.from.map(esc).join(" · ")}</small></span><span class="bp"></span></div>`).join("")}</div>`}
 /* Tier 1 combinations: how the heroes each side has picked did together in the chosen pro games,
@@ -785,25 +790,25 @@ function comboHTML(){if(!PRO||!PRO.lines)return"";const d=S.draft,u=used(),fmt=t
     const wins=sim.filter(x=>x.l.win).length;
     return `<div class="cbside ${team}"><h4>${name}: ${mine.map(nm).map(esc).join(" + ")}</h4>
       ${combos.length?`<h5>Together in these games</h5>${combos.map(([hs,g,w])=>`<div class="cbrow"><span>${hs.map(nm).map(esc).join(" + ")}</span><b>${g?`${proWR(w,g,1)} · ${g} game${g>1?"s":""}`:"never picked together"}</b></div>`).join("")}`:""}
-      <h5>Closest Tier 1 lineups${theirs.length?" (most of these heroes, then most of the other side's)":""}: ${sim.length} game${sim.length===1?"":"s"}${sim.length?`, ${proPct(wins,sim.length)}% won`:""}</h5>
+      <h5>Closest ${srcName()} lineups${theirs.length?" (most of these heroes, then most of the other side's)":""}: ${sim.length} game${sim.length===1?"":"s"}${sim.length?`, ${proPct(wins,sim.length)}% won`:""}</h5>
       ${sim.slice(0,5).map(({l})=>`<div class="cbg"><span class="res ${l.win?"w":"l"}">${l.win?"Won":"Lost"}</span><span class="tm"><b title="${esc(l.team)} · ${l.side} · ${fmt(l.t)}">${esc(l.team)}</b><span class="lu">${l.h.map(h=>pt(H.get(h)).replace('class="pt','class="pt'+(has(mine,h)?" hit":""))).join("")}</span></span>
-        <span class="tm"><b class="vs" title="${l.side} · ${fmt(l.t)}">vs ${esc(l.opp)}</b><span class="lu">${l.o.map(h=>pt(H.get(h)).replace('class="pt','class="pt'+(has(theirs,h)?" hit":""))).join("")}</span></span></div>`).join("")||'<p class="empty">No Tier 1 team played these heroes together.</p>'}
+        <span class="tm"><b class="vs" title="${l.side} · ${fmt(l.t)}">vs ${esc(l.opp)}</b><span class="lu">${l.o.map(h=>pt(H.get(h)).replace('class="pt','class="pt'+(has(theirs,h)?" hit":""))).join("")}</span></span></div>`).join("")||'<p class="empty">No team played these heroes together in these games.</p>'}
       ${next.length?`<h5>Those teams also picked (still open)</h5><div class="nxp">${next.map(([h,e])=>`<button data-h="${esc(h)}" title="Put ${esc(nm(h))} in the next slot">${pt(H.get(h))}<span><b>${esc(nm(h))}</b><br>${e.n}× · ${proPct(e.w,e.n)}% won</span></button>`).join("")}</div>`:""}
     </div>`};
-  return `<h3>Tier 1 combinations <span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||PRO.label)}</span></h3>
+  return `<h3>${srcName()} combinations <span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||PRO.label)}</span></h3>
     <p class="kbd" style="margin:0">Each side's picks compared with real lineups from ${esc(PRO.label)} (${PRO.games} games). Gold outline = same hero as in this draft.</p>
     ${side("us")}${side("them")}`}
 let TIPTAB="pick";try{TIPTAB=localStorage.getItem("direborn-tiptab")||"pick"}catch(e){}
 function renderTips(){const el=$("tips");if(!el)return;const pro=SRC==="pro"&&PRO,[P,B]=pro?proLists():score(),d=S.draft,st=el.scrollTop;
   const order=cmSteps().filter(st=>st.kind==="picks"&&st.team&&d[st.team].picks[st.idx]).map(st=>[d[st.team].picks[st.idx],st.team]);
   const known=order.length?order:[...d.us.picks.map(x=>[x,"us"]),...d.them.picks.map(x=>[x,"them"])];
-  const tabs=[["pick","Pick"],["ban","Ban"],["know","Heroes",known.length],["combo","Tier 1"]];
+  const tabs=[["pick","Pick"],["ban","Ban"],["know","Heroes",known.length],["combo",srcName()]];
   const body={pick:()=>`<h3>Pick for Direborn ${srcTag()}</h3><div class="list">${sgHTML(P.slice(0,10),pro?"Nothing to suggest for this role from these games yet.":"Add heroes to the draft; picks are ranked from the team's synergy, combo and counter ratings.")}</div>`,
     ban:()=>`<h3>Ban ${srcTag()}</h3><div class="list">${sgHTML(B.slice(0,10),"Nothing flagged yet.",true)}</div>`,
     know:()=>`${expectBansHTML("them")}${expectBansHTML("us")}<h3>Hero knowledge ${srcTag()}</h3>${known.length?known.map(([id,t])=>knowHTML(id,t)).join(""):'<p class="empty">Picked heroes show here with what we know about them: notes, counters and synergies, or their pro numbers.</p>'}`,
-    combo:()=>comboHTML()||'<p class="empty">Tier 1 data is still loading.</p>'}[tabs.some(t=>t[0]===TIPTAB)?TIPTAB:"pick"];
-  el.innerHTML=`<div class="tiphead"><h2>Tips</h2><div class="srcsw" role="group" aria-label="Tips data"><button type="button" data-src="our" class="${SRC==="our"?"on":""}" aria-pressed="${SRC==="our"}">Our data</button><button type="button" data-src="pro" class="${SRC==="pro"?"on":""}" aria-pressed="${SRC==="pro"}"${PRO?"":" disabled"}>${esc(PRO?(PRO.short||PRO.label):"Pro data")}</button></div>
-    ${SRC==="pro"&&PROS.length>1?`<select class="prosel" data-prosel aria-label="Pro data tournament">${PROS.map((c,i)=>`<option value="${i}"${i===PROI?" selected":""}>${esc(c.label)}</option>`).join("")}</select>`:""}</div>
+    combo:()=>comboHTML()||'<p class="empty">Match data is still loading.</p>'}[tabs.some(t=>t[0]===TIPTAB)?TIPTAB:"pick"];
+  el.innerHTML=`<div class="tiphead"><h2>Tips</h2><div class="srcsw" role="group" aria-label="Tips data"><button type="button" data-src="our" class="${SRC==="our"?"on":""}" aria-pressed="${SRC==="our"}">Our data</button>${[["pro","Tier 1"],["epl","EPL"]].map(([k,t])=>`<button type="button" data-src="${k}" class="${srcKey()===k?"on":""}" aria-pressed="${srcKey()===k}">${t}</button>`).join("")}</div>
+    ${SRC==="pro"?`<select class="prosel" data-prosel aria-label="Tournament">${proOpts()}</select>`:""}${eplOn()?`<select class="prosel" data-eplteam aria-label="EPL team">${teamOpts()}</select>`:""}</div>
   <div class="tabs roles">${[0,1,2,3,4,5].map(p=>`<button class="chip${need===p?" on":""}" data-need="${p}">${p?"Pos "+p:"Any role"}</button>`).join("")}</div>
   <div class="tiptabs" role="tablist">${tabs.map(([k,t,n])=>`<button role="tab" data-tiptab="${k}" class="${TIPTAB===k?"on":""}" aria-selected="${TIPTAB===k}">${t}${n?`<small>${n}</small>`:""}</button>`).join("")}</div>
   <div>${body()}</div>
@@ -817,10 +822,50 @@ let PRO=null;
 const PRO_ALIAS={"Outworld Destroyer":"Outworld Devourer","Ringmaster":"Ring Master"};
 const proPct=(w,g)=>g?Math.round(100*w/g):0;
 const proWR=(w,g,min=5)=>{const v=proPct(w,g);return `<span class="wrp ${g<min?"lo":v>=55?"up":v<=45?"dn":""}" title="${w} wins in ${g} games">${v}%</span>`};
-const PROS=(()=>{const c=(window.DIREBORN_CONFIG||{}).pro;return(Array.isArray(c)?c:c?[c]:[]).filter(x=>x&&x.url)})();
+const PROS=(()=>{const c=(window.DIREBORN_CONFIG||{}).pro;return(Array.isArray(c)?c:c?[c]:[]).filter(x=>x&&(x.url||x.epl))})();
 let PROI=0;try{const v=+localStorage.getItem("direborn-pro");if(v>=0&&v<PROS.length)PROI=v}catch(e){}
 const PROC={};
-async function loadPro(){const i=PROI,c=PROS[i];if(!c)return;if(PROC[i]){PRO=PROC[i];refresh();return}
+/* EPL data is built here from the league files the History tab uses (config "leagues"), so both always match.
+   It stays apart from Tier 1: LASTI remembers the last tournament chosen in each group, EPLT the chosen team ("" = all). */
+const isEpl=i=>!!(PROS[i]&&PROS[i].epl),grpOf=i=>isEpl(i)?"epl":"pro";
+const LASTI={pro:Math.max(0,PROS.findIndex(c=>c.url)),epl:PROS.findIndex(c=>c.epl)};LASTI[grpOf(PROI)]=PROI;
+let EPLT="";try{EPLT=localStorage.getItem("direborn-epl-team")||""}catch(e){}
+const eplOn=()=>SRC==="pro"&&!!PRO&&!!PRO.epl,srcName=()=>PRO&&PRO.epl?"EPL":"Tier 1",srcKey=()=>SRC==="our"?"our":grpOf(PROI);
+const proOpts=()=>PROS.map((c,i)=>isEpl(i)===isEpl(PROI)?`<option value="${i}"${i===PROI?" selected":""}>${esc(c.label)}</option>`:"").join("");
+const teamOpts=()=>`<option value="">All EPL teams</option>`+PRO.teams.map(([t,n])=>`<option value="${esc(t)}"${t===PRO.team?" selected":""}>${esc(t)} (${n} games)</option>`).join("");
+const LGC={};
+const getLeague=url=>LGC[url]||(LGC[url]=fetch(url).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).catch(e=>{delete LGC[url];throw e}));
+/** Pro-data set from league games. With a team: its picks, wins and own bans, plus "against" = bans the other side used on it. */
+function buildEpl(c,Ls,want){
+  const G=Ls.flatMap(l=>l.games),cnt=new Map();for(const g of G)for(const t of[g.rad,g.dire])cnt.set(t,(cnt.get(t)||0)+1);
+  const T=cnt.has(want)?want:"",min=T?2:3,byDid=new Map(),vsA=new Map(),pairA=new Map(),lines=[],after=new Map();let games=0;
+  const row=id=>{let p=byDid.get(id);if(!p)byDid.set(id,p={picks:0,wins:0,bans:0,against:0,firstPicks:0,P:new Map(),by:new Map()});return p},
+    add=(m,k,w)=>{let x=m.get(k);if(!x)m.set(k,x={games:0,wins:0});x.games++;if(w)x.wins++};
+  for(const g of G){if(T&&g.rad!==T&&g.dire!==T)continue;games++;
+    const hs={true:g.rp.map(p=>didOf(p.h)),false:g.dp.map(p=>didOf(p.h))},mine=r=>!T||(r?g.rad:g.dire)===T;
+    for(const r of[true,false]){if(!mine(r))continue;const win=g.rw===r,me=hs[r],op=hs[!r],tn=r?g.rad:g.dire;
+      (r?g.rp:g.dp).forEach((pl,i)=>{const p=row(me[i]);p.picks++;if(win)p.wins++;add(p.by,tn,win);if(pl.pos)add(p.P,pl.pos,win);
+        for(const e of op)add(vsA,me[i]+"|"+e,win);for(const f of me)if(f!==me[i])add(pairA,me[i]+"|"+f,win)});
+      lines.push({id:g.id,t:g.t,team:tn,opp:r?g.dire:g.rad,win,side:r?"Radiant":"Dire",h:me,o:op})}
+    const pb=[...g.pb].sort((a,b)=>a.o-b.o).map(x=>[didOf(x.h),x.p,x.r]),fp=pb.find(x=>x[1]);if(fp&&mine(fp[2]))row(fp[0]).firstPicks++;
+    pb.forEach(([h,p,r],i)=>{if(!p){row(h)[mine(r)?"bans":"against"]++;return}
+      if(!mine(r))return;let a=after.get(h);if(!a)after.set(h,a={n:0,bans:new Map()});a.n++;
+      for(const b of new Set(pb.slice(i+1).filter(x=>!x[1]&&x[2]!==r).map(x=>x[0])))a.bans.set(b,(a.bans.get(b)||0)+1)})}
+  for(const p of byDid.values()){p.pos=[...p.P].map(([pos,x])=>({pos,...x})).sort((a,b)=>b.games-a.games);p.by=[...p.by].sort((a,b)=>b[1].games-a[1].games)}
+  const keep=m=>new Map([...m].filter(([,x])=>x.games>=min));
+  return{epl:true,team:T,min,label:c.label+(T?": "+T:""),short:T||c.short,games,byDid,vs:keep(vsA),pair:keep(pairA),lines,after,teams:[...cnt].sort((a,b)=>a[0]===US?-1:b[0]===US?1:a[0].localeCompare(b[0]))}}
+async function loadEpl(i){const c=PROS[i],T=EPLT,k=i+"|"+T,cur=()=>PROI===i&&EPLT===T;
+  try{if(!PROC[k]){const L=((window.DIREBORN_CONFIG||{}).leagues||[]).filter(l=>c.epl.includes(l.key));PROC[k]=buildEpl(c,await Promise.all(L.map(l=>getLeague(l.url))),T)}
+    if(cur()){PRO=PROC[k];refresh()}}
+  catch(e){if(cur())toast("Couldn't load the EPL games. Choose EPL again to retry.")}}
+/** First thing shown for EPL, before a hero is opened: what this team (or everyone) picks and bans. */
+function eplOverHTML(){const T=PRO.team,all=[...PRO.byDid].filter(([id])=>H.has(id)),top=f=>all.filter(([,p])=>f(p)>0).sort((a,b)=>f(b[1])-f(a[1])||b[1].wins-a[1].wins).slice(0,10),
+    list=(f,wr)=>top(f).map(([id,p])=>`<button class="prow" data-gohero="${esc(id)}">${pt(H.get(id))}<span>${esc(nm(id))}</span><span>${f(p)}×${wr?" "+proWR(p.wins,p.picks,3):""}</span></button>`).join("")||'<p class="empty">Nothing yet.</p>';
+  const w=PRO.lines.filter(l=>l.win).length;
+  return `<h1>${T?esc(T):"EPL"} <em>heroes</em></h1><div class="sub">${esc(PRO.label)} · ${PRO.games} games${T?` · ${w} won, ${PRO.games-w} lost`:""}. Pick a hero for its full numbers.</div>
+  <div class="panel pro"><div class="pcols"><div><h4>Most picked</h4>${list(p=>p.picks,true)}</div><div><h4>${T?"Most banned by "+esc(T):"Most banned"}</h4>${list(p=>p.bans)}</div>${T?`<div><h4>Most banned against ${esc(T)}</h4>${list(p=>p.against)}</div>`:""}</div></div>`}
+async function loadPro(){const i=PROI,c=PROS[i];if(!c)return;if(c.epl)return loadEpl(i);return loadTier1(i)}
+async function loadTier1(i){const c=PROS[i];if(!c||!c.url)return;if(PROC[i]&&PROI!==i)return;if(PROC[i]){PRO=PROC[i];refresh();return}
   try{const r=await fetch(c.url);if(!r.ok)return;const D=await r.json(),idOf=new Map(),byDid=new Map();
     for(const h of D.heroes){const n=PRO_ALIAS[h.name]||h.name,did=KEEP[n]||slug(n);idOf.set(h.id,did);byDid.set(did,h)}
     const vs=new Map(),pair=new Map();
@@ -837,26 +882,28 @@ function proRows(id,list){return list.map(([o,m])=>`<div class="prow">${pt(H.get
 /* What the other team banned after this hero was picked, in the chosen Tier 1 games.
    pct = share of those games; base = how often that hero is banned in all games, to show what is a real answer to the pick. */
 function bansAfter(id,skip){const a=PRO&&PRO.after&&PRO.after.get(id);if(!a||a.n<3)return null;
-  const rows=[...a.bans].filter(([b,c])=>c>=2&&H.has(b)&&!(skip&&skip.has(b))).map(([b,c])=>{const p=PRO.byDid.get(b);return{id:b,c,pct:proPct(c,a.n),base:p?proPct(p.bans,PRO.games):0}})
+  const rows=[...a.bans].filter(([b,c])=>c>=2&&H.has(b)&&!(skip&&skip.has(b))).map(([b,c])=>{const p=PRO.byDid.get(b);return{id:b,c,pct:proPct(c,a.n),base:p?proPct(PRO.team?p.against:p.bans,PRO.games):0}})
     .sort((x,y)=>y.c-x.c||(y.pct-y.base)-(x.pct-x.base));return{n:a.n,rows}}
 function bansAfterHTML(id,{skip,limit=6,click=false}={}){const r=bansAfter(id,skip);if(!r)return'<p class="empty">Picked fewer than 3 times in these games.</p>';
   if(!r.rows.length)return'<p class="empty">No ban came up twice after it.</p>';
   return r.rows.slice(0,limit).map(x=>{const h=H.get(x.id),hot=x.pct>=x.base*1.5&&x.pct-x.base>=8;
     return `<div class="bafter${click?" clk":""}"${click?` data-h="${esc(x.id)}" title="Put ${esc(h.name)} in the next slot"`:""}>${pt(h)}<span class="bn">${esc(h.name)}</span><span class="bp"><b>${x.pct}%</b> <small>${x.c} of ${r.n}</small>${hot?`<em title="Banned in ${x.base}% of all games">usually ${x.base}%</em>`:""}</span></div>`}).join("")}
-function proHeroHTML(id){if(!PRO)return"";const p=PRO.byDid.get(id),head=`<div class="panel pro" style="margin-top:14px"><b>${esc(PRO.label)}</b> <span class="ptag">Pro data</span><div class="mut">${PRO.games} pro games. Switch to Our data for the team's own entries.</div>`;
-  if(!p||!(p.picks+p.bans))return head+`<p class="empty">Not picked or banned in this tournament.</p></div>`;
+function proHeroHTML(id){if(!PRO)return"";const p=PRO.byDid.get(id),head=`<div class="panel pro" style="margin-top:14px"><b>${esc(PRO.label)}</b> <span class="ptag">${srcName()}</span><div class="mut">${PRO.games} ${PRO.epl?"EPL":"pro"} games. Switch to Our data for the team's own entries.</div>`;
+  if(!p||!(p.picks+p.bans+(p.against||0)))return head+`<p class="empty">Not picked or banned in these games.</p></div>`;
   const main=(p.pos||[])[0],edge=m=>2*m.wins-m.games,vs=[],with_=[];
   for(const[k,m]of PRO.vs){const[a,b]=k.split("|");if(a===id)vs.push([b,m])}
   for(const[k,m]of PRO.pair){const[a,b]=k.split("|");if(a===id)with_.push([b,m])}
   const good=vs.filter(x=>edge(x[1])>0).sort((x,y)=>edge(y[1])-edge(x[1])||y[1].games-x[1].games).slice(0,5),
     bad=vs.filter(x=>edge(x[1])<0).sort((x,y)=>edge(x[1])-edge(y[1])||y[1].games-x[1].games).slice(0,5),
     w=with_.sort((x,y)=>y[1].games-x[1].games||y[1].wins-x[1].wins).slice(0,5);
-  return head+`<div class="pstats"><span>Picks <b>${p.picks}</b></span><span>Win rate ${p.picks?proWR(p.wins,p.picks):"–"}</span><span>Bans <b>${p.bans}</b></span><span>Contest <b>${proPct(p.picks+p.bans,PRO.games)}%</b></span>${main?`<span>Mostly <b>Pos ${main.pos}</b> (${proPct(main.games,p.picks)}%)</span>`:""}${p.firstPicks?`<span>First pick <b>${p.firstPicks}×</b></span>`:""}</div>
-  <div class="pcols"><div><h4>Did well against</h4>${proRows(id,good)||'<p class="empty">Nothing with 3+ games.</p>'}</div>
-  <div><h4>Struggled against</h4>${proRows(id,bad)||'<p class="empty">Nothing with 3+ games.</p>'}</div>
-  <div><h4>Played most with</h4>${proRows(id,w)||'<p class="empty">No pair with 3+ games.</p>'}</div></div>
+  return head+`<div class="pstats"><span>Picks <b>${p.picks}</b></span><span>Win rate ${p.picks?proWR(p.wins,p.picks):"–"}</span><span>${PRO.team?"Banned by them":"Bans"} <b>${p.bans}</b></span>${PRO.team?`<span>Banned against them <b>${p.against}</b></span>`:""}<span>Contest <b>${proPct(p.picks+p.bans,PRO.games)}%</b></span>${main?`<span>Mostly <b>Pos ${main.pos}</b> (${proPct(main.games,p.picks)}%)</span>`:""}${p.firstPicks?`<span>First pick <b>${p.firstPicks}×</b></span>`:""}</div>
+  ${PRO.epl&&!PRO.team&&p.by.length?`<h4 style="margin:12px 0 0">Picked by</h4><div class="eplby">${p.by.map(([t,x])=>`<button class="chip" data-eplgo="${esc(t)}" title="Show only ${esc(t)}">${esc(t)} ${x.games}× · ${x.wins} won</button>`).join("")}</div>`:""}
+  <div class="pcols"><div><h4>Did well against</h4>${proRows(id,good)||`<p class="empty">Nothing with ${PRO.min||3}+ games.</p>`}</div>
+  <div><h4>Struggled against</h4>${proRows(id,bad)||`<p class="empty">Nothing with ${PRO.min||3}+ games.</p>`}</div>
+  <div><h4>Played most with</h4>${proRows(id,w)||`<p class="empty">No pair with ${PRO.min||3}+ games.</p>`}</div></div>
   <h4 style="margin-top:14px">After ${esc(H.get(id)?H.get(id).name:"it")} is picked, the other team usually bans</h4>
   <div class="bafters">${bansAfterHTML(id,{limit:8})}</div><p class="kbd" style="margin:4px 0 0">Share of the games where it was picked; "usually" = how often that hero is banned in all of these games.</p></div>`}
+const seenN=p=>PRO.team?p.picks:p.picks+p.bans,minP=()=>PRO.epl?(PRO.team?3:5):10,seenT=()=>PRO.team?"picked":"contested";
 function proScore(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[],B=[];
   for(const[id,p]of PRO.byDid){if(u.has(id)||!H.has(id))continue;let s=0,b=0;const why=[],bwhy=[];
     for(const e of th){const m=PRO.vs.get(id+"|"+e);if(m){const d=proPct(m.wins,m.games)-50;s+=d*Math.min(m.games,6)/6;why.push([d>=0?"p":"n",`vs ${nm(e)} ${proPct(m.wins,m.games)}% (${m.games}g)`])}
@@ -864,27 +911,31 @@ function proScore(){const u=used(),us=S.draft.us.picks,th=S.draft.them.picks,P=[
     for(const e of us){const m=PRO.pair.get(id+"|"+e);if(m){const d=proPct(m.wins,m.games)-50;s+=d*Math.min(m.games,6)/6;why.push([d>=0?"p":"n",`with ${nm(e)} ${proPct(m.wins,m.games)}% (${m.games}g)`])}
       const q=PRO.vs.get(id+"|"+e);if(q){const d=proPct(q.wins,q.games)-50;if(d>0){b+=d*Math.min(q.games,6)/6;bwhy.push(["n",`vs our ${nm(e)} ${proPct(q.wins,q.games)}% (${q.games}g)`])}}}
     const main=(p.pos||[])[0];if(need&&!(p.pos||[]).some(x=>x.pos===need&&x.games>=Math.max(1,p.picks*.25)))continue;
-    const base=p.picks>=10?(proPct(p.wins,p.picks)-50)/2:0,cont=proPct(p.picks+p.bans,PRO.games);
+    const base=p.picks>=minP()?(proPct(p.wins,p.picks)-50)/2:0,cont=proPct(seenN(p),PRO.games);
     if(why.length)P.push({h:H.get(id),s:Math.round(s+base),why:[...why,["",`${proPct(p.wins,p.picks)}% overall (${p.picks}g)`]]});
-    if(bwhy.length)B.push({h:H.get(id),s:Math.round(b+cont/10),why:[...bwhy,["",`contested ${cont}%`]]})}
+    if(bwhy.length)B.push({h:H.get(id),s:Math.round(b+cont/10),why:[...bwhy,["",`${seenT()} ${cont}%`]]})}
   const srt=(a,b)=>b.s-a.s||a.h.name.localeCompare(b.h.name);return[P.sort(srt).slice(0,8),B.sort(srt).slice(0,6)]}
 function proLists(){const u=used(),avail=[...PRO.byDid].filter(([id])=>!u.has(id)&&H.has(id));let[P,B]=proScore();
-  if(!P.length){P=avail.filter(([,p])=>p.picks>=10&&(!need||(p.pos||[]).some(x=>x.pos===need&&x.games>=p.picks*.25))).sort((a,b)=>b[1].wins/b[1].picks-a[1].wins/a[1].picks).slice(0,8)
+  if(!P.length){P=avail.filter(([,p])=>p.picks>=minP()&&(!need||(p.pos||[]).some(x=>x.pos===need&&x.games>=p.picks*.25))).sort((a,b)=>b[1].wins/b[1].picks-a[1].wins/a[1].picks).slice(0,8)
     .map(([id,p])=>({h:H.get(id),s:proPct(p.wins,p.picks)-50,why:[["",`${proPct(p.wins,p.picks)}% win rate in ${p.picks} games`]]}))}
-  if(!B.length){B=avail.sort((a,b)=>(b[1].picks+b[1].bans)-(a[1].picks+a[1].bans)).slice(0,6)
-    .map(([id,p])=>({h:H.get(id),s:proPct(p.picks+p.bans,PRO.games),why:[["",`picked or banned in ${proPct(p.picks+p.bans,PRO.games)}% of games`]]}))}
+  if(!B.length){B=avail.sort((a,b)=>seenN(b[1])-seenN(a[1])).slice(0,6)
+    .map(([id,p])=>({h:H.get(id),s:proPct(seenN(p),PRO.games),why:[["",`${PRO.team?"picked":"picked or banned"} in ${proPct(seenN(p),PRO.games)}% of games`]]}))}
   return[P,B]}
 /* ---------- data source switch: our data or pro data, one at a time ---------- */
 let SRC="our";try{SRC=localStorage.getItem("direborn-src")==="pro"?"pro":"our"}catch(e){}
 const srcTag=()=>SRC==="pro"&&PRO?`<span class="ptag" title="${esc(PRO.label)}">${esc(PRO.short||PRO.label)}</span>`:'<span class="otag">Our data</span>';
 function srcLabels(){for(const e of document.querySelectorAll(".srcl"))e.outerHTML=`<span class="srcl">${srcTag()}</span>`;
   if($("banSub"))$("banSub").textContent=SRC==="pro"&&PRO?(S.draft.us.picks.length+S.draft.them.picks.length?"Heroes with strong pro results against our picks or alongside theirs.":"Most contested heroes still open."):"Heroes that counter our picks or pair with theirs.";
-  if(PRO)$("srcPro").textContent=PRO.short||PRO.label;
-  for(const x of document.querySelectorAll("#srcsw button")){const on=x.dataset.src===SRC;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)}
-  $("srcPro").disabled=!PRO;
+  for(const x of document.querySelectorAll("#srcsw button")){const on=x.dataset.src===srcKey();x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)}
+  $("srcEpl").hidden=LASTI.epl<0;
   const hn=$("hoptNote");if(hn)hn.textContent=SRC==="pro"&&PRO?`Hero pages show ${PRO.label} (${PRO.games} games). The team's own notes stay under Our data.`:"Hero pages show the team's own notes and ratings.";
-  const ps=$("proSel");if(ps){ps.hidden=!(SRC==="pro"&&PROS.length>1);if(!ps.options.length)ps.innerHTML=PROS.map((c,i)=>`<option value="${i}">${esc(c.label)}</option>`).join("");ps.value=String(PROI)}}
-function setSrc(v){SRC=v==="pro"?"pro":"our";try{localStorage.setItem("direborn-src",SRC)}catch(e){}refresh()}
+  const ps=$("proSel");if(ps){ps.hidden=SRC!=="pro";ps.innerHTML=proOpts()}
+  const et=$("eplTeam");et.hidden=!eplOn();if(eplOn())et.innerHTML=teamOpts()}
+/* "our" goes back to Tier 1 in the background, which the Tips sidebar uses next to the team's own notes. */
+function setSrc(v){SRC=v==="our"?"our":"pro";const i=LASTI[v==="epl"?"epl":"pro"];try{localStorage.setItem("direborn-src",SRC)}catch(e){}setPro(i)}
+function setPro(i){if(!PROS[i])return refresh();PROI=i;LASTI[grpOf(i)]=i;try{localStorage.setItem("direborn-pro",i)}catch(e){}
+  PRO=PROC[isEpl(i)?i+"|"+EPLT:i]||null;if(PRO)refresh();else{refresh();loadPro()}}
+function setEplTeam(t){EPLT=t;try{localStorage.setItem("direborn-epl-team",t)}catch(e){}setPro(PROI)}
 function proIntelHTML(id,hot){if(!PRO)return"";const p=PRO.byDid.get(id);if(!p)return"";
   const side=x=>S.draft.us.picks.includes(x)?"us":S.draft.them.picks.includes(x)?"them":"",me=side(id),rows=[];
   for(const o of hot||[]){if(o===id)continue;const same=me&&side(o)===me,m=same?PRO.pair.get(id+"|"+o):PRO.vs.get(id+"|"+o);if(m)rows.push([o,m,same?"with":"vs"])}
@@ -943,6 +994,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   if(t.dataset.rep){const[tm,k,i]=t.dataset.rep.split("-"),same=REP&&REP.team===tm&&REP.kind===k&&REP.idx===+i;REP=same?null:{team:tm,kind:k,idx:+i};renderDraft();if(REP)$("dq").focus();return}
   if(t.dataset.need){need=+t.dataset.need;renderDraft();return}
   if(t.dataset.tiptab){TIPTAB=t.dataset.tiptab;try{localStorage.setItem("direborn-tiptab",TIPTAB)}catch(e){}$("tips").scrollTop=0;renderTips();return}
+  if(t.dataset.eplgo){setEplTeam(t.dataset.eplgo);return}
   if(t.dataset.src){setSrc(t.dataset.src);return}
   if(t.id==="undo"){const lg=S.draft.log||[];if(BOARD==="sim"){if(SIM&&SIM.timer){clearTimeout(SIM.timer);SIM.timer=null}
       let m;while((m=lg.pop())){const[s,k]=m.split("-");S.draft[s][k].pop();if(s==="us")break}REP=null;putDraft();return}
@@ -952,7 +1004,8 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
     const id=slug(n);if(!id)return;if(H.has(id))return toast(n+" already exists");putMeta(id,{custom:true,name:n.slice(0,40),attr:"uni",hidden:false});$("iq2").value="";choose(id);return}
 });
 document.addEventListener("change",e=>{if(e.target.id==="simOther"&&e.target.value){simForm.team=e.target.value;renderSimForm()}});
-document.addEventListener("change",e=>{if(e.target.id==="proSel"||e.target.dataset.prosel!==undefined){PROI=+e.target.value;try{localStorage.setItem("direborn-pro",PROI)}catch(x){}PRO=PROC[PROI]||null;refresh();loadPro();return}});
+document.addEventListener("change",e=>{if(e.target.id==="proSel"||e.target.dataset.prosel!==undefined){setPro(+e.target.value);return}
+  if(e.target.dataset.eplteam!==undefined)setEplTeam(e.target.value)});
 document.addEventListener("change",e=>{if(e.target.id==="hnote"&&IN.a)putMeta(IN.a,{note:e.target.value.slice(0,2000)});if(e.target.id==="hattr"&&IN.a)putMeta(IN.a,{attr:e.target.value})});
 for(const id of["q","fa","fr"])$(id).addEventListener("input",renderWall);
 $("dq").addEventListener("input",renderDraft);
@@ -995,7 +1048,7 @@ function seriesOf(G){const S=[];for(const g of [...G].sort((a,b)=>a.t-b.t)){cons
     const need=Math.floor((s.games[0].bo||3)/2)+1;s.live=s.w<need&&s.l<need&&Date.now()/1000-s.games[s.games.length-1].t<12*3600}
   return S.reverse()}
 async function loadHist(){try{const cfg=(window.DIREBORN_CONFIG||{}).leagues||[];
-  const [own,...lgs]=await Promise.all([fetch("/data/direborn-games.json").then(r=>r.ok?r.json():[]),...cfg.map(c=>fetch(c.url).then(r=>r.ok?r.json():null).catch(()=>null))]);
+  const [own,...lgs]=await Promise.all([fetch("/data/direborn-games.json").then(r=>r.ok?r.json():[]),...cfg.map(c=>getLeague(c.url).catch(()=>null))]);
   const L=lgs.filter(Boolean),teams=new Set();for(const l of L)for(const g of l.games){teams.add(g.rad);teams.add(g.dire)}teams.delete(US);
   const info={};for(const l of L)for(const [n,v] of Object.entries(l.teams||{}))info[n]={...v,...info[n]};
   info[US]={...info[US],logo:"assets/logo.png"};
@@ -1064,6 +1117,8 @@ function route(){if(location.hash==="#intel"){location.replace("#draft");return}
   for(const s of document.querySelectorAll(".view"))s.classList.toggle("cur",s.id==="v-"+v);
   for(const a of document.querySelectorAll("#dnav a"))a.classList.toggle("cur",a.dataset.v===v)}
 addEventListener("hashchange",route);route();loadPro();
+/* Play vs AI always drafts from Tier 1 data, so have it ready when the page opens on EPL. */
+if(isEpl(PROI)){const i=LASTI.pro;loadTier1(i)}
 /* Site header: same admin sign-in as the rest of the site (token in this browser). */
 (()=>{let t=null;try{t=localStorage.getItem("direborn.adminToken");if(t&&Number(t.split(".")[0])<Date.now()){localStorage.removeItem("direborn.adminToken");t=null}}catch(e){}
   if(t){$("shCal").hidden=false;$("shLogin").hidden=true;$("shOut").hidden=false}

@@ -171,10 +171,15 @@ for s in series:
         continue
     out.extend(s)
 
+# Games older than --days weren't looked at in this run: keep them as they are in the file.
+if os.path.exists(OUT):
+    seen = {g['id'] for g in out}
+    out += [g for g in json.load(open(OUT, encoding='utf-8')) if g['t'] < since and g['id'] not in seen]
+
 out.sort(key=lambda g: g['t'])
 for g in out:
     for k in [k for k, v in g.items() if v is None]: del g[k]
-json.dump(out, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 from collections import Counter
 print(len(out), 'games written to', os.path.relpath(OUT, ROOT))
 for k, n in Counter(g['lg'] for g in out).items(): print(f'  {n:3d}  {k}')

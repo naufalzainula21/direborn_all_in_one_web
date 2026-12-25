@@ -25,7 +25,8 @@ This file carries over everything from the claude.ai project "Direborn All in On
 - **Draft Simulator is open to everyone, no login, for now** (9 Dec 2026).
 - Team uses **24-inch (1920 px) screens**: popups and wide views should use the space (14 Dec 2026).
 - **Draft Simulator "Our data" is never changed or filled in by Claude** (14 Dec 2026).
-- Pro data = **Tier 1 tournaments only** (14 Dec 2026).
+- Tier 1 data = **Tier 1 tournaments only** (14 Dec 2026). EPL is its own choice next to it, never mixed in
+  (25 Dec 2026).
 - **Attending** tournaments is chosen by Naufal / coach only; Claude doesn't mark them.
 - The old six-role / per-person-login plan (`role-based-app-spec`) is dropped. The
   `roles-and-logins` branch is unmerged and unused.
@@ -127,7 +128,7 @@ Tier 1 bans after a pick `5a87ce9`, saved-draft summary card + phone fix `edb2ed
   (second screen following live draft), `#history`.
 - Top: main site top bar, then "Draft Simulator" bar (label left, lined up under the Direborn
   logo; tabs centred; sync status + light/dark button right).
-- **Our data | Pro data** switch and Pro tournament dropdown are in a "Data" options row at the top
+- **Our data | Tier 1 | EPL** switch, tournament dropdown and (EPL only) team dropdown are in a "Data" options row at the top
   of the Heroes page (moved off the bar 15 Dec); the Tips sidebar has its own. Pro data never mixed
   into Our data. Samples < 6 games weighted down.
 - Shared data: Worker routes `/api/draft/state`, `/heroes/{id}`, `/links/{id}`, `/saved/{id}`,
@@ -192,7 +193,15 @@ Tier 1 bans after a pick `5a87ce9`, saved-draft summary card + phone fix `edb2ed
   first ban, kills; most picked by / banned against. Shown from chosen team's side (red).
 - Direborn = `/data/direborn-games.json` + league games not in it; others = league files only.
   Unfinished series "In progress". Read-only.
-- League files in `config.js` → `leagues` (now `/data/leagues/epl-s21.json`).
+- League files in `config.js` → `leagues` (`/data/leagues/epl-s21.json`, `epl-s20.json`, `epl-s19.json`).
+
+### EPL data (25 Dec 2026)
+- `config.js` → `pro` entries with `epl: [league keys]` (S21, S20, S19, all). Worked out in the page by
+  `buildEpl` from the `leagues` files, the same ones the History tab uses, so no separate stats file.
+- Team filter: that team's picks, wins, own bans, and bans used against it. Pairs/matchups need 2+ games
+  for one team, 3+ for all EPL. Choices kept in `direborn-pro` and `direborn-epl-team`.
+- Hero wall greys out heroes the chosen team / season never picked or banned; role filter uses the
+  positions actually played. Play vs AI always uses Tier 1 data.
 
 ### Pro data sets (`config.js` → `pro`, first = default; choice in `localStorage direborn-pro`)
 - Patch 7.42 released 18 Nov 2026.
@@ -211,11 +220,15 @@ Tier 1 bans after a pick `5a87ce9`, saved-draft summary card + phone fix `edb2ed
 - EPL league IDs: 18865 (S16, S19 group 26–31 Oct) and 20277 (S19 playoffs, S20, S21) →
   tournaments told apart by **date range**.
 - `scripts/results/build_games.py` (settings `scripts/results/sources.json`) →
-  `public/data/direborn-games.json`; skips unfinished series; cache `/tmp/od-cache`; use `--days 30`.
+  `public/data/direborn-games.json`; skips unfinished series; cache `/tmp/od-cache`; use `--days 30`
+  (games older than that are kept as they are in the file).
 - `scripts/results/build_league.py`: every team's games in one league (`--per-team`, `--seed`).
   EPL S21 run: `--key "EPL S21" --name "EPL SEA Season 21" --leagues 20277 --from 2026-12-07 --to 2026-12-31 --out public/data/leagues/epl-s21.json --seed 191597529,265416168`.
+  S20: `--leagues 20277,18865 --from 2026-11-12 --to 2026-11-30`; S19: `--from 2026-10-19 --to 2026-11-08`.
+- On Windows set `PYTHONUTF8=1`. Games opened before OpenDota has parsed them have no positions: delete
+  their `m_<id>.json` from the cache and run again.
 - Both skip broken 0–0 kill lobby records (8 Dec Yangon vs Su4: OpenDota 2–0, Liquipedia 2–1).
-- Game file: 90 games (S19 22, S20 23, S21 4, S16 16, qualifiers 30); extra fields `st`, `bo`,
+- Game file: 101 games (S19 22, S20 23, S21 15, S16 16, qualifiers 30); extra fields `st`, `bo`,
   `fb`, `gl`/`xl`, `obj`; ~650 KB.
 - Typed schedule entries hidden once same date + opponent arrives from game data (`teamKey` in
   `src/data/events.tsx` ignores "Team", "Esports", "Gaming").

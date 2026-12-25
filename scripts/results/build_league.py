@@ -50,6 +50,7 @@ def get(path, cache_name=None):
 
 def wib_day(t): return datetime.datetime.fromtimestamp(t + 7 * 3600, datetime.UTC).strftime('%Y-%m-%d')
 start = datetime.datetime.fromisoformat(args.frm).replace(tzinfo=datetime.UTC).timestamp() - 7 * 3600
+end = datetime.datetime.fromisoformat(args.to).replace(tzinfo=datetime.UTC).timestamp() + 17 * 3600  # end of the last day, WIB
 days = max(1, int((time.time() - start) / 86400) + 1)
 in_league = lambda d: d.get('leagueid') in LEAGUES and args.frm <= wib_day(d['start_time']) <= args.to
 
@@ -74,7 +75,7 @@ def take(d):
 # seed: Direborn's players plus any extra accounts
 for acc in list(NAMES)[:2] + [int(x) for x in args.seed.split(',') if x.strip()]:
     for m in get(f'/players/{acc}/matches?date={days}&lobby_type=1&significant=0'):
-        if m['start_time'] >= start: take(get(f"/matches/{m['match_id']}", f"m_{m['match_id']}.json"))
+        if start <= m['start_time'] < end: take(get(f"/matches/{m['match_id']}", f"m_{m['match_id']}.json"))
     read.add(acc)
 while True:
     todo = []
@@ -86,7 +87,7 @@ while True:
     for acc in todo:
         read.add(acc)
         for m in get(f'/players/{acc}/matches?date={days}&lobby_type=1&significant=0'):
-            if m['start_time'] >= start and m['match_id'] not in games:
+            if start <= m['start_time'] < end and m['match_id'] not in games:
                 take(get(f"/matches/{m['match_id']}", f"m_{m['match_id']}.json"))
     print(f'  {len(games)} games, {len(team_players)} teams, {calls[0]} calls so far')
 
@@ -98,7 +99,7 @@ def side(d, rad):
         'k': p.get('kills') or 0, 'd': p.get('deaths') or 0, 'a': p.get('assists') or 0, 'nw': p.get('net_worth') or 0,
         'lh': p.get('last_hits') or 0, 'dn': p.get('denies') or 0, 'gpm': p.get('gold_per_min') or 0, 'xpm': p.get('xp_per_min') or 0,
         'hd': p.get('hero_damage') or 0, 'hh': p.get('hero_healing') or 0, 'td': p.get('tower_damage') or 0,
-        'obs': p.get('obs_placed'), 'sen': p.get('sen_placed'),
+        'obs': p.get('obs_placed'), 'sen': p.get('sen_placed'), 'pos': p.get('position_est'),
         'it': [x for x in (item(p.get(f'item_{i}')) for i in range(6)) if x], 'nt': item(p.get('item_neutral')),
     } for p in ps]
 
@@ -161,7 +162,7 @@ for n in {g['rad'] for g in out} | {g['dire'] for g in out}:
         if loads(u): info[n]['logo'] = u; break
     print(f"  logo {'ok  ' if info[n].get('logo') else 'none'} {n}")
 json.dump({'key': args.key, 'name': args.name, 'updated': int(time.time()), 'teams': {k: v for k, v in info.items() if k in {g['rad'] for g in out} | {g['dire'] for g in out}}, 'games': out},
-          open(os.path.join(ROOT, args.out), 'w'), ensure_ascii=False, separators=(',', ':'))
+          open(os.path.join(ROOT, args.out), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 c = Counter(); [c.update([g['rad'], g['dire']]) for g in out]
 print(len(out), 'games ->', args.out, f'({calls[0]} OpenDota calls)')
 for t, n in c.most_common(): print(f'  {n:3d}  {t}')
