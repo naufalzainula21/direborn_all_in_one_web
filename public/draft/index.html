@@ -320,13 +320,24 @@ body:has(#v-draft.cur) main{max-width:1840px}
 @media(max-width:1000px){.cmlay{grid-template-columns:minmax(0,1fr)}.cmord{order:-1}.tips{order:3}}
 @media(max-width:700px){.svrow{grid-template-columns:minmax(0,1fr)}.svact{order:-1}.svpk .pt{width:52px}}
 /* draft history */
-.hlay{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:16px;align-items:start;margin-top:10px}
-.hside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--toph,118px) + 12px)}
-.hlist{padding:8px;max-height:calc(100vh - var(--toph,118px) - 260px);min-height:220px;overflow-y:auto}
-.hgrp{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:10px 8px 4px}
-.hser{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
-.hser:hover{background:var(--p2)}.hser.on{background:var(--p3);box-shadow:inset 3px 0 0 var(--us)}
-.hser .d{font-size:12px;color:var(--mut)}.hser .o{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hser .st{display:block;font-size:11px;color:var(--mut);font-weight:500}
+.hmost{margin:10px 0 0}.hmost summary{cursor:pointer;font-weight:700;padding:4px 0}.hmost[open] summary{margin-bottom:10px}
+.hcols2{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 10px;margin:14px 0 8px;font-size:13px;font-weight:800;color:var(--mut)}
+.hs{margin:0 0 14px;padding:10px;content-visibility:auto;contain-intrinsic-size:auto 420px}
+.hs__h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 8px}.hs__h h2{margin:0;font-size:16px}.hs__h .mut{font-size:13px}.hs__h .hsc{margin-left:auto}
+.hg{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;padding:0;margin:0 0 8px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.hg:last-child{margin-bottom:0}
+.hg:hover .hh{border-color:var(--gold)}.hg:focus-visible{outline:2px solid var(--us);outline-offset:2px}
+.hh{display:block;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--p2)}
+.hh.win{background:color-mix(in srgb,var(--ok) 15%,var(--p1));border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.hh__t{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-bottom:6px;font-size:13px;min-height:22px}.hh__t b{font-size:14px}.hh__t .r{color:var(--ok);font-weight:700}.hh__t .d{color:var(--bad);font-weight:700}
+.hh__t .hfp{margin-left:0}.hh__w{display:inline-flex;align-items:center;gap:4px;color:var(--ok);font-weight:800}.hh__t .k{margin-left:auto;color:var(--mut);font-weight:700}
+.hh__p,.hh__b{display:grid;gap:6px}.hh__p{grid-template-columns:repeat(5,minmax(0,1fr));max-width:560px}.hh__b{grid-template-columns:repeat(7,minmax(0,1fr));max-width:560px;margin-top:6px}
+.hh .x{position:relative;display:block;min-width:0}.hh .x .pt{width:100%}.hh__b .pt{filter:grayscale(1) brightness(.8)}
+.hh .x i{position:absolute;left:2px;bottom:2px;padding:0 4px;border-radius:4px;background:#000c;color:#8fe388;font-size:11px;line-height:15px;font-weight:800;font-style:normal}.hh__b .x i{color:#ff9a86}
+.hdlg{width:min(1400px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:16px;background:var(--p1);color:var(--ink);overflow:hidden}
+.hdlg[open]{display:flex;flex-direction:column}.hdlg::backdrop{background:#000a}
+.hdlg__bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}.hdlg__bar .mut{margin-right:auto;font-size:13px}
+#hView{padding:16px;overflow-y:auto}
+html:has(.hdlg[open]){overflow:hidden}
 .hsc{font-weight:800;font-size:14px;padding:2px 8px;border-radius:6px}.hsc.w{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}.hsc.l{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .htop b{display:block;margin-bottom:6px}.htop .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .htop .it{width:62px;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:center}.htop .it .pt{width:62px}.htop .it span{display:block;font-size:11px;color:var(--mut);margin-top:2px}
@@ -373,7 +384,8 @@ body:has(#v-draft.cur) main{max-width:1840px}
 .hrl{align-self:center;min-width:86px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
 .hsc.n,.hres.n{color:var(--mut);background:var(--p3)}
 .hnone{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:8px;background:var(--p3);font-size:10px;color:var(--mut);text-align:center;padding:2px}
-@media (max-width:900px){.hlay{grid-template-columns:1fr}.hside{position:static}.hlist{max-height:300px}.hteams{grid-template-columns:1fr}.hord{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (max-width:700px){.hh .x i{left:0;bottom:0;padding:0 3px;font-size:10px;line-height:12px}.hg{grid-template-columns:1fr;gap:4px}.hcols2{display:none}.hs{padding:8px}.hdlg{width:calc(100vw - 12px);max-height:calc(100dvh - 12px)}.hbn{grid-template-columns:repeat(4,minmax(0,1fr))}.hpk{grid-template-columns:repeat(3,minmax(0,1fr))}#hView{padding:12px}}
+@media (max-width:900px){.hteams{grid-template-columns:1fr}.hord{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>
 <link rel="icon" href="/favicon.png">
 <script src="config.js"></script>
@@ -459,20 +471,19 @@ body:has(#v-draft.cur) main{max-width:1840px}
 
   <section class="view" id="v-history">
     <h1>Draft <em>history</em></h1>
-    <p class="sub">Official drafts from OpenDota: every Direborn game, plus every team in EPL S19 to S21. Pick a team, a tournament, then a match.</p>
+    <p class="sub">Official drafts from OpenDota: every Direborn game, plus every team in EPL S19 to S21. Pick a team or tournament, then press a game to open it.</p>
     <div class="hpick">
       <div class="hdd"><button class="hdd__btn" id="hTeamBtn" aria-expanded="false" aria-controls="hTeamPop"></button>
         <div class="hdd__pop" id="hTeamPop" hidden><div class="hsec">Pick a team</div><div class="hbox" id="hTeams" role="group" aria-label="Team"></div></div></div>
       <div class="hdd"><button class="hdd__btn" id="hTourBtn" aria-expanded="false" aria-controls="hTourPop"></button>
         <div class="hdd__pop" id="hTourPop" hidden><div class="hsec">Pick a tournament</div><div class="hbox hbox--t" id="hTours" role="group" aria-label="Tournament"></div></div></div>
     </div>
-    <div class="hlay">
-      <div class="hside">
-        <div class="panel hlist" id="hList"><span class="mut">Loading games…</span></div>
-        <div class="panel" id="hTop"></div>
-      </div>
-      <div id="hView"></div>
-    </div>
+    <details class="panel hmost"><summary>Most picked and most banned against</summary><div id="hTop"></div></details>
+    <div id="hList"><span class="mut">Loading games…</span></div>
+    <dialog class="hdlg" id="hDlg" aria-label="Game details">
+      <div class="hdlg__bar"><span class="mut" id="hPos"></span><button type="button" id="hPrev">Previous</button><button type="button" id="hNext">Next</button><button type="button" id="hClose">Close</button></div>
+      <div id="hView" tabindex="-1"></div>
+    </dialog>
   </section>
   <datalist id="hl"></datalist>
 </main>
@@ -1032,7 +1043,7 @@ $("iq2").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const q=e.targ
    (config "leagues", e.g. every EPL S21 game) so any team's drafts can be viewed. ---- */
 const HT={"EPL S21":"EPL S21","EPL S20":"EPL S20","EPL S19":"EPL S19","DreamLeague Season 30 Qualifiers":"DreamLeague S30 qualifier","RES Unchained - A Blast Dota Slam IX Qualifier SEA":"BLAST Slam IX qualifier","RES Unchained - A Blast Dota Slam VIII Qualifier SEA":"BLAST Slam VIII qualifier","EPL World Series: Southeast Asia 2025-2026 Season":"EPL S16","The International 2026 - Regional Qualifier Southeast Asia":"TI 2026 qualifier","Road To EWC 2026 Regional Qualifiers":"EWC 2026 qualifier"};
 const US="Direborn";
-let HIST=null;const HSEL={team:US,t:"all",s:null,g:null};
+let HIST=null;const HSEL={team:US,t:"all",g:null,ids:[]};
 const hid=n=>{const a=PRO_ALIAS[n]||n,id=KEEP[a]||slug(a);return H.has(id)?id:null};
 const hpt=n=>{const id=hid(n);return id?pt(H.get(id)):`<span class="hnone">${esc(n)}</span>`};
 const hday=t=>new Date((t+7*3600)*1000).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
@@ -1060,9 +1071,9 @@ function teamData(T){if(HIST.cache.has(T))return HIST.cache.get(T);
   const S=seriesOf(G),Tl=[];for(const s of S)if(!Tl.includes(s.lg))Tl.push(s.lg);const d={S,T:Tl};HIST.cache.set(T,d);return d}
 function renderHist(){if(!HIST)return;const tn=HSEL.team,D=teamData(tn);
   if(HSEL.t!=="all"&&!D.T.includes(HSEL.t))HSEL.t="all";
-  if(HSEL.g){const s=D.S.find(x=>x.games.some(g=>g.id===HSEL.g));if(s){HSEL.s=s.id;if(HSEL.t!=="all"&&HSEL.t!==s.lg)HSEL.t=s.lg}}
+  if(HSEL.g&&!D.S.some(s=>s.games.some(g=>g.id===HSEL.g))){ // a link to another team's game: show it from that team's side
+    const g=HIST.L.flatMap(l=>l.games).find(g=>g.id===HSEL.g);if(g){HSEL.team=g.rad;HSEL.t="all";return renderHist()}HSEL.g=null}
   const list=D.S.filter(s=>HSEL.t==="all"||s.lg===HSEL.t);
-  if(!list.some(s=>s.id===HSEL.s)&&list.length){HSEL.s=list[0].id;HSEL.g=null}
   const rec=S=>{const f=S.filter(s=>!s.live),w=f.filter(s=>s.w>s.l).length;return`${w}–${f.length-w}`};
   $("hTeams").innerHTML=HIST.teams.map(t=>{const d=teamData(t);return`<button class="hcard${tn===t?" on":""}" data-hteam="${esc(t)}" aria-pressed="${tn===t}">${hlogo(t)}<span class="hct"><b>${esc(t)}</b><span>${rec(d.S)} in series · ${d.S.reduce((a,s)=>a+s.games.length,0)} games</span></span></button>`}).join("");
   const span=S=>{if(!S.length)return"";const a=Math.min(...S.map(s=>s.t)),b=Math.max(...S.map(s=>s.games[s.games.length-1].t));return hday(a)===hday(b)?hday(a):`${hday(a)} – ${hday(b)}`};
@@ -1071,15 +1082,24 @@ function renderHist(){if(!HIST)return;const tn=HSEL.team,D=teamData(tn);
   $("hTeamBtn").innerHTML=`${hlogo(tn)}<span class="hct"><span>Team</span><b>${esc(tn)}</b></span>${caret}`;
   const tl=HSEL.t==="all"?"All tournaments":HT[HSEL.t]||HSEL.t,ts=D.S.filter(s=>HSEL.t==="all"||s.lg===HSEL.t);
   $("hTourBtn").innerHTML=`<span class="hct"><span>Tournament</span><b>${esc(tl)}</b></span><span class="hdd__meta">${rec(ts)} · ${ts.length} ${ts.length===1?"match":"matches"}</span>${caret}`;
-  let html="",last=null;for(const s of list){if(HSEL.t==="all"&&s.lg!==last){html+=`<div class="hgrp">${esc(HT[s.lg]||s.lg)}</div>`;last=s.lg}
-    html+=`<button class="hser${s.id===HSEL.s?" on":""}" data-hs="${s.id}"><span class="d">${hday(s.t)}</span><span class="o">vs ${esc(s.opp)}${s.live?'<span class="st">In progress</span>':s.games[0].st?`<span class="st">${esc(s.games[0].st)}</span>`:""}</span><span class="hsc ${s.live?"n":s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></button>`}
-  $("hList").innerHTML=html||'<span class="mut">No games.</span>';
+  $("hList").innerHTML=list.length?`<div class="hcols2"><span>${esc(tn)}'s draft</span><span>Opposing draft</span></div>`+list.map(s=>`<section class="panel hs"><div class="hs__h"><h2>vs ${esc(s.opp)}</h2><span class="mut">${esc(HT[s.lg]||s.lg)}${s.games[0].st?" · "+esc(s.games[0].st):""} · ${hday(s.t)}${s.live?" · in progress":""}</span><span class="hsc ${s.live||s.w===s.l?"n":s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></div>${s.games.map((g,i)=>`<button type="button" class="hg" data-hg="${g.id}" aria-label="Open game ${i+1} vs ${esc(s.opp)}, ${g.w?"won":"lost"}">${hhalf(g,true,tn)}${hhalf(g,false,s.opp)}</button>`).join("")}</section>`).join(""):'<p class="mut">No games.</p>';
+  HSEL.ids=list.flatMap(s=>s.games.map(g=>g.id));
   const pick=new Map(),ban=new Map();for(const s of list)for(const g of s.games)for(const x of g.pb){const m=x.p&&x.us?pick:!x.p&&!x.us?ban:null;if(m)m.set(x.h,(m.get(x.h)||0)+1)}
   const top=m=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,c])=>{const id=hid(n);return`<button class="it"${id?` data-gohero="${id}"`:""} title="${esc(n)}">${hpt(n)}<span>${c}×</span></button>`}).join("");
   const games=list.reduce((a,s)=>a+s.games.length,0);
   $("hTop").innerHTML=`<div class="htop"><b>Most picked by ${esc(tn)}</b><div class="row">${top(pick)}</div><b>Most banned against ${esc(tn)}</b><div class="row">${top(ban)}</div><span class="mut">${games} games in this selection.</span></div>`;
-  const s=D.S.find(x=>x.id===HSEL.s);if(!s){$("hView").innerHTML="";return}
-  const g=s.games.find(x=>x.id===HSEL.g)||s.games[0];HSEL.g=g.id;
+  if(HSEL.g)renderGame();else if($("hDlg").open)$("hDlg").close()}
+const TROPHY='<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M18 4V2H6v2H2v3a5 5 0 0 0 4.6 5A6 6 0 0 0 11 15.9V19H7v3h10v-3h-4v-3.100A6 6 0 0 0 17.400 12 5 5 0 0 0 22 7V4zM4 7V6h2v3.800A3 3 0 0 1 4 7zm16 0a3 3 0 0 1-2 2.800V6h2z"/></svg>';
+/** One side of a game in the list: team, side, first pick, winner, then picks and bans with their step numbers. */
+function hhalf(g,us,name){const win=g.w===us,rad=(g.side==="Radiant")===us,fp=g.pb.find(x=>x.p),row=p=>g.pb.filter(x=>x.us===us&&!!x.p===p).map(x=>`<span class="x" title="${x.o+1}. ${p?"":"ban "}${esc(x.h)}">${hpt(x.h)}<i>${x.o+1}</i></span>`).join("");
+  return `<span class="hh${win?" win":""}"><span class="hh__t"><b>${esc(name)}</b><span class="${rad?"r":"d"}">${rad?"Radiant":"Dire"}</span>${fp&&fp.us===us?'<span class="hfp one">First pick</span>':""}${win?`<span class="hh__w">${TROPHY}Won</span>`:""}<span class="k">${g.ks[us?0:1]} kills</span></span><span class="hh__p">${row(true)}</span><span class="hh__b">${row(false)}</span></span>`}
+/** Popup with one game. Previous / Next (or the arrow keys) go through the list in the order shown. */
+function openGame(id){HSEL.g=id;history.replaceState(null,"","#history-"+id);renderGame()}
+function closeGame(){HSEL.g=null;history.replaceState(null,"","#history");if($("hDlg").open)$("hDlg").close()}
+function stepGame(d){const i=HSEL.ids.indexOf(HSEL.g),n=HSEL.ids[i+d];if(i>=0&&n)openGame(n)}
+function renderGame(){const tn=HSEL.team,s=teamData(tn).S.find(x=>x.games.some(g=>g.id===HSEL.g));if(!s)return;
+  const g=s.games.find(x=>x.id===HSEL.g),at=HSEL.ids.indexOf(g.id);
+  $("hPos").textContent=at<0?"":`Game ${at+1} of ${HSEL.ids.length}`;$("hPrev").disabled=at<=0;$("hNext").disabled=at<0||at>=HSEL.ids.length-1;
   const me=esc(tn),opp=esc(s.opp),fp=g.pb.find(x=>x.p),player=n=>{const p=g.us.find(x=>x.h===n)||g.them.find(x=>x.h===n);return p?`<span class="s">${esc(p.n)} · ${p.k}/${p.d}/${p.a}</span>`:""};
   const fpUs=fp?fp.us:null,pickTag=us=>fpUs===null?"":`<span class="hfp ${fpUs===us?"one":"two"}">${fpUs===us?"First pick":"Second pick"}</span>`;
   const team=(us)=>{const P=g.pb.filter(x=>x.us===us&&x.p),B=g.pb.filter(x=>x.us===us&&!x.p);const go=n=>{const id=hid(n);return id?` data-gohero="${id}"`:""};
@@ -1087,12 +1107,13 @@ function renderHist(){if(!HIST)return;const tn=HSEL.team,D=teamData(tn);
       <div class="hlbl">Picks</div><div class="hpk">${P.map(x=>`<button class="c"${go(x.h)} title="${x.o+1}. ${esc(x.h)}">${hpt(x.h)}<span class="n">${x.o+1}. ${esc(x.h)}</span>${player(x.h)}</button>`).join("")}</div>
       <div class="hlbl">Bans</div><div class="hbn">${B.map(x=>`<button class="c"${go(x.h)} title="${x.o+1}. ban ${esc(x.h)}">${hpt(x.h)}<span class="bn"><b>${x.o+1}</b> ${esc(x.h)}</span></button>`).join("")}</div></div>`};
   const ord=g.pb.map(x=>{const id=hid(x.h);return`<button class="c${x.p?"":" b"}" style="--tc:var(--${x.us?"us":"them"})"${id?` data-gohero="${id}"`:""} title="${x.o+1}. ${x.us?me:opp} ${x.p?"pick":"ban"}: ${esc(x.h)}">${hpt(x.h)}<span>${x.o+1} · ${x.p?"Pick":"Ban"}</span></button>`}).join("");
-  $("hView").innerHTML=`<div class="panel"><div class="hhd"><div><div class="mut">${esc(HT[s.lg]||s.lg)}${g.st?" · "+esc(g.st):""} · ${hday(s.t)}${s.live?" · in progress":""}</div><h2>${me} vs ${opp}</h2></div><span class="hres ${s.live?"n":s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></div>
+  $("hView").innerHTML=`<div class="hhd"><div><div class="mut">${esc(HT[s.lg]||s.lg)}${g.st?" · "+esc(g.st):""} · ${hday(s.t)}${s.live?" · in progress":""}</div><h2>${me} vs ${opp}</h2></div><span class="hres ${s.live?"n":s.w>s.l?"w":"l"}">${s.w}–${s.l}</span></div>
     <div class="hgames" role="group" aria-label="Game">${s.games.map((x,i)=>`<button class="chip ${x.w?"w":"l"}${x.id===g.id?" on":""}" data-hg="${x.id}" aria-pressed="${x.id===g.id}">Game ${i+1} · ${x.w?"Win":"Loss"} · ${hdur(x.dur)}</button>`).join("")}</div>
     <div class="hmeta"><span><b>${g.w?me:opp} won</b> ${g.ks[0]}–${g.ks[1]} kills</span><span>${me} on ${g.side}</span><span>First pick: <b>${fp?(fp.us?me:opp):"–"}</b> · Second pick: <b>${fp?(fp.us?opp:me):"–"}</b></span><span>First ban: ${g.pb[0]?(g.pb[0].us?me:opp):"–"}</span><a class="chip" href="https://www.opendota.com/matches/${g.id}" target="_blank" rel="noreferrer">OpenDota ↗</a></div>
     <div class="hteams">${team(true)}${team(false)}</div>
     <div class="hlbl" style="margin-top:16px">Draft order</div><div class="hord">${ord}</div>
-    <p class="mut" style="margin:10px 0 0">Red = ${me}, blue = ${opp}. Grey = ban. Tap a hero to open its page.</p></div>`}
+    <p class="mut" style="margin:10px 0 0">Red = ${me}, blue = ${opp}. Grey = ban. Tap a hero to open its page.</p>`;
+  if(!$("hDlg").open)$("hDlg").showModal();$("hView").scrollTop=0}
 /* Team / Tournament pop-outs: closed by default, open on press, close after a pick, outside click or Esc. */
 const hPop=(which)=>{for(const [b,p] of [["hTeamBtn","hTeamPop"],["hTourBtn","hTourPop"]]){const open=b===which&&$(p).hidden;$(p).hidden=!open;$(b).setAttribute("aria-expanded",open)}};
 $("hTeamBtn").addEventListener("click",()=>hPop("hTeamBtn"));$("hTourBtn").addEventListener("click",()=>hPop("hTourBtn"));
@@ -1107,12 +1128,16 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&REP){REP=null;rende
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(!$("hTeamPop").hidden||!$("hTourPop").hidden)){const b=!$("hTeamPop").hidden?"hTeamBtn":"hTourBtn";hPop(null);$(b).focus()}});
 $("v-history").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
   if(t.dataset.hteam||t.dataset.ht)setTimeout(()=>hPop(null));
-  if(t.dataset.hteam){HSEL.team=t.dataset.hteam;HSEL.t="all";HSEL.s=null;HSEL.g=null;history.replaceState(null,"","#history");renderHist();return}
-  if(t.dataset.ht){HSEL.t=t.dataset.ht;HSEL.s=null;HSEL.g=null;renderHist();return}
-  if(t.dataset.hs){HSEL.s=+t.dataset.hs;HSEL.g=null;history.replaceState(null,"","#history-"+t.dataset.hs);renderHist();if(innerWidth<900)$("hView").scrollIntoView({behavior:"smooth"});return}
-  if(t.dataset.hg){HSEL.g=+t.dataset.hg;history.replaceState(null,"","#history-"+t.dataset.hg);renderHist();return}});
+  if(t.dataset.hteam){HSEL.team=t.dataset.hteam;HSEL.t="all";HSEL.g=null;history.replaceState(null,"","#history");renderHist();return}
+  if(t.dataset.ht){HSEL.t=t.dataset.ht;HSEL.g=null;renderHist();return}
+  if(t.dataset.hg){openGame(+t.dataset.hg);return}
+  if(t.id==="hPrev")stepGame(-1);else if(t.id==="hNext")stepGame(1);else if(t.id==="hClose")closeGame()});
+$("hDlg").addEventListener("cancel",e=>{e.preventDefault();closeGame()});
+$("hDlg").addEventListener("click",e=>{if(e.target===e.currentTarget)closeGame()});
+$("hDlg").addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();stepGame(e.key==="ArrowLeft"?-1:1)}});
 function route(){if(location.hash==="#intel"){location.replace("#draft");return}const hs=location.hash.slice(1),hp=hs.startsWith("hero-")&&H.has(hs.slice(5));let v=hs.startsWith("history")?"history":["heroes","input","draft"].includes(hs)?hs:"heroes";
-  if(v==="history"){const gid=+hs.split("-")[1];if(gid)HSEL.g=gid;if(!HIST)loadHist();else renderHist()}
+  if(v==="history"){HSEL.g=+hs.split("-")[1]||null;if(!HIST)loadHist();else renderHist()}
+  else if($("hDlg").open)$("hDlg").close();
   const ns=hp?hs.slice(5):null;if(ns!==sel){ADD.k=null;openRole=null}sel=ns;renderDetail();renderWall();
   for(const s of document.querySelectorAll(".view"))s.classList.toggle("cur",s.id==="v-"+v);
   for(const a of document.querySelectorAll("#dnav a"))a.classList.toggle("cur",a.dataset.v===v)}

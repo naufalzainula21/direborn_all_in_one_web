@@ -188,8 +188,9 @@ Tier 1 bans after a pick `5a87ce9`, saved-draft summary card + phone fix `edb2ed
 - Pro mode position tags (gold): every position with ≥ 25% of the hero's picks.
 
 ### History tab (`#history`, `#history-<match id>`)
-- Team buttons (Direborn + every team in league files), Tournament buttons, series list, game
-  tabs, picks (player, K/D/A) and bans with step numbers, 24-step order, side, First/Second pick,
+- Team and Tournament pop-outs, then every game listed side by side (25 Dec 2026): chosen team's draft |
+  opposing draft, grouped by series, winner's half green, picks and bans with step numbers.
+- Pressing a game opens a popup (`#hDlg`; Previous / Next, arrow keys, Esc) with game tabs, picks (player, K/D/A) and bans with step numbers, 24-step order, side, First/Second pick,
   first ban, kills; most picked by / banned against. Shown from chosen team's side (red).
 - Direborn = `/data/direborn-games.json` + league games not in it; others = league files only.
   Unfinished series "In progress". Read-only.
