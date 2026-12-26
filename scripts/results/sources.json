@@ -26,5 +26,10 @@
     { "key": "EPL World Series: Southeast Asia 2025-2026 Season", "leagues": [18865], "from": "2026-06-01", "to": "2026-06-30" },
     { "key": "The International 2026 - Regional Qualifier Southeast Asia", "leagues": [], "from": "2026-06-01", "to": "2026-06-30" },
     { "key": "Road To EWC 2026 Regional Qualifiers", "leagues": [], "from": "2026-06-01", "to": "2026-06-30" }
+  ],
+  "_leagues": "Every team's games, one file per league, read by nightly.py while the league runs. ids = OpenDota league ids; seed = extra player account ids to start from. A new league also needs an entry under leagues in public/draft/config.js.",
+  "leagues": [
+    { "key": "EPL S21", "name": "EPL SEA Season 21", "ids": [20277], "from": "2026-12-07", "to": "2026-12-31",
+      "out": "public/data/leagues/epl-s21.json", "seed": [191597529, 265416168] }
   ]
 }

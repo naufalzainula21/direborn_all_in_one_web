@@ -226,6 +226,11 @@ Tier 1 bans after a pick `5a87ce9`, saved-draft summary card + phone fix `edb2ed
 - `scripts/results/build_league.py`: every team's games in one league (`--per-team`, `--seed`).
   EPL S21 run: `--key "EPL S21" --name "EPL SEA Season 21" --leagues 20277 --from 2026-12-07 --to 2026-12-31 --out public/data/leagues/epl-s21.json --seed 191597529,265416168`.
   S20: `--leagues 20277,18865 --from 2026-11-12 --to 2026-11-30`; S19: `--from 2026-10-19 --to 2026-11-08`.
+- **Nightly run**: `.github/workflows/nightly-matches.yml` (00:07 WIB, or "Run workflow" on the GitHub
+  Actions tab) runs `scripts/results/nightly.py` and commits changed `public/data` files to `main`, so
+  `git pull` before local work. It never drops saved games and keeps the old file if a step fails.
+  New season: add it to `tournaments` and `leagues` in `sources.json` and to `leagues`/`pro` in
+  `public/draft/config.js`. Tier 1 stats files are not updated by it.
 - On Windows set `PYTHONUTF8=1`. Games opened before OpenDota has parsed them have no positions: delete
   their `m_<id>.json` from the cache and run again.
 - Both skip broken 0–0 kill lobby records (8 Dec Yangon vs Su4: OpenDota 2–0, Liquipedia 2–1).
@@ -253,7 +258,6 @@ Tier 1 bans after a pick `5a87ce9`, saved-draft summary card + phone fix `edb2ed
 
 ## Not built yet / known gaps
 - Editing circuit events in the app.
-- Nightly automatic run of `build_games.py` and `build_league.py`.
 - Live draft feed.
 - Direborn page on /stats.
 - **Bex & Bogg** (newest hero) missing from Draft Simulator hero list and portrait sprite.

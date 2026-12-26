@@ -26,3 +26,6 @@ dist-ssr
 # Wrangler local state
 .wrangler
 .dev.vars
+
+# OpenDota download cache
+.od-cache

@@ -1,0 +1,47 @@
+# Every midnight WIB: read new matches from OpenDota and commit them to main.
+# Cloudflare then builds and publishes the site as for any other push.
+name: Nightly match update
+
+on:
+  schedule:
+    - cron: '7 17 * * *' # 17:07 UTC = 00:07 WIB (GitHub is busiest on the hour)
+  workflow_dispatch: # "Run workflow" button on the Actions tab
+  push: # try it out whenever the update scripts change
+    branches: [main]
+    paths: ['scripts/results/**', '.github/workflows/nightly-matches.yml']
+
+permissions:
+  contents: write
+
+concurrency: nightly-matches
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Games already opened are kept between nights, to stay far below OpenDota's daily limit.
+      - uses: actions/cache@v4
+        with:
+          path: .od-cache
+          key: opendota-${{ github.run_id }}
+          restore-keys: opendota-
+      - name: Update match data
+        run: python scripts/results/nightly.py --cache "$GITHUB_WORKSPACE/.od-cache"
+      # Also after a partly failed update: files that failed were left as they were.
+      - name: Commit new matches
+        if: ${{ !cancelled() }}
+        run: |
+          git add public/data
+          if git diff --cached --quiet; then echo "No new matches"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Nightly match update"
+          git pull --rebase origin main
+          git push origin HEAD:main
